@@ -77,16 +77,20 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 ## Does it help?
 
-In one test, yes. In two others it made no difference.
+It protects living people better. It does not make the agent a better judge of a small pile of records.
 
-We gave Claude Sonnet the same tasks with and without the skill, and scored each answer against a fixed list:
+We gave Claude the same tasks with and without the skill, and scored each answer against a fixed list, on 28 December 2026:
 
 | Test | Without | With |
 |---|---|---|
-| Make a page for a family reunion, 3 runs each | 7 of 8 every time | 8 of 8 every time |
-| Two shorter tests, on the first version of the skill | full marks | full marks |
+| Make a public page for a family reunion, Sonnet, 3 runs each | 7 of 8 every time | 8 of 8 every time |
+| Work out a family from old papers, Sonnet, 2 runs each | full marks | full marks |
+| Find the planted errors in a tree of 15 people, Sonnet, 6 runs each | full marks | full marks |
+| The same tree, Haiku, a smaller model, 11 runs each | 7 perfect | 5 perfect, and one answer we could not read |
 
-In the reunion test, every run without the skill named living relatives on a public page. No run with it did. The shorter two were too easy to show a difference. We wrote these small tests ourselves and ran them on one model. Nobody has measured months of real research, and these tests are older than the page, the import and the ranking of gaps. The tests are in [tests](tests).
+In the reunion test, every run without the skill named living relatives on a public page. No run with it did. In the other tests the skill made no difference we can measure, and with Sonnet a run cost a third more to twice as much.
+
+So use it for what one good answer cannot give you: living people kept off shared files, a log that lasts between sessions, searches not repeated, and a count of what is proven that a program works out. Nobody has measured months of real research. We wrote these small tests ourselves, and they are in [tests](tests).
 
 ## Privacy
 

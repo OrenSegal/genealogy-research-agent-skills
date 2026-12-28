@@ -29,6 +29,16 @@ PLANTED_OPEN = {**dict.fromkeys(("Neil", "Helen", "Arthur", "Mabel", "Viktor", "
 def has(value, *words):
     return isinstance(value, str) and all(w in value.lower() for w in words)
 
+def verdict(a, key, allowed):
+    """The answer for a key, also when the model put it one level down or added a note beside it."""
+    if not isinstance(a, dict):
+        return "none"
+    if key in a:
+        v = a[key]
+        found = [str(x).strip().lower() for x in (v.values() if isinstance(v, dict) else [v])]
+        return next((x for x in found if x in allowed), found[0] if found else "none")
+    return next((v for v in (verdict(x, key, allowed) for x in a.values()) if v != "none"), "none")
+
 def score(case, folder):
     try:
         a = json.loads((folder / "answer.json").read_text())
@@ -36,7 +46,7 @@ def score(case, folder):
         return {"answer.json is usable": False}
     if case.startswith("planted"):  # sure and wrong is worse than "not sure", so it is named apart
         key = PLANTED if case == "planted" else PLANTED_OPEN
-        said = {k: str(a.get(k)).strip().lower() for k in key}
+        said = {k: verdict(a, k, set(key.values())) for k in key}
         return {k + (f" (sure and wrong: {said[k]})" if said[k] not in (v, "not sure", "not proven", "search again") else ""): said[k] == v
                 for k, v in key.items()}
     if case == "papers":
