@@ -16,11 +16,13 @@ Closed sites are kept in closed-sites.json in the current folder (or the file na
 GENEALOGY_CLOSED_SITES). Run it from the folder of the family project. Python 3.10+, no packages.
 Exit codes: 3 = the owner has to open this page, 4 = the site is closed.
 """
+import builtins
 import datetime as dt
 import json
 import os
 import runpy
 import sys
+import tempfile
 import time
 import types
 import urllib.error
@@ -105,6 +107,24 @@ def close(url, error):
                   f"This is not a zero. For the owner to open:\n  {url}")
 
 
+def windows():
+    """The bundled scripts lock a file in /tmp with fcntl. Windows has neither, so stand in for both."""
+    try:
+        import fcntl  # noqa: F401
+        return
+    except ImportError:
+        sys.modules["fcntl"] = types.SimpleNamespace(LOCK_EX=2, LOCK_UN=8, LOCK_NB=4, LOCK_SH=1,
+                                                     flock=lambda *a: None)
+    real = builtins.open
+
+    def opened(file, *args, **kwargs):
+        if isinstance(file, str) and file.startswith("/tmp/"):
+            file = os.path.join(tempfile.gettempdir(), file[5:])
+        return real(file, *args, **kwargs)
+
+    builtins.open = opened
+
+
 def guard():
     """Put the rules under every request that urllib makes, redirects included."""
     real, last = urllib.request.OpenerDirector.open, [0.0]
@@ -124,12 +144,7 @@ def guard():
             raise
 
     urllib.request.OpenerDirector.open = opened
-    if "fcntl" not in sys.modules:
-        try:
-            import fcntl  # noqa: F401
-        except ImportError:  # Windows: the bundled scripts import it for a lock between processes
-            sys.modules["fcntl"] = types.SimpleNamespace(LOCK_EX=2, LOCK_UN=8, LOCK_NB=4, LOCK_SH=1,
-                                                         flock=lambda *a: None)
+    windows()
 
 
 def show(rows):

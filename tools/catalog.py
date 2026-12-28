@@ -43,6 +43,7 @@ def trace(script):
         raise Cut
 
     urllib.request.OpenerDirector.open, time.sleep = cut, lambda s: None
+    lookup.windows()
     path, real = str(lookup.VENDOR / script), argparse.ArgumentParser.parse_args
 
     def run(argv):
@@ -79,8 +80,8 @@ def trace(script):
 
 def one(script):
     with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run([sys.executable, __file__, script], cwd=d, env={**os.environ, "HOME": d},
-                           capture_output=True, text=True, timeout=120)
+        r = subprocess.run([sys.executable, __file__, script], cwd=d, env={**os.environ, "HOME": d, "PYTHONUTF8": "1"},
+                           capture_output=True, encoding="utf-8", timeout=120)
     if r.returncode or not r.stdout:
         raise SystemExit(f"{script}: {r.stderr[-300:]}")
     return [json.loads(line) for line in r.stdout.splitlines()]

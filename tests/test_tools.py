@@ -197,6 +197,16 @@ class Gate(Base):
             self.assertTrue(lookup.is_api("https://archive.org/advancedsearch.php?q=x"))
 
 
+    def test_the_scripts_can_lock_on_windows(self):
+        with mock.patch.dict(sys.modules, {"fcntl": None}), mock.patch("builtins.open", open):
+            lookup.windows()
+            import fcntl
+            with open("/tmp/family-lines-test.lock", "a+") as f:
+                fcntl.flock(f, fcntl.LOCK_EX)
+            self.assertEqual(Path(f.name).parent, Path(tempfile.gettempdir()))
+        Path(f.name).unlink()
+
+
 REAL_APIS = lookup.APIS
 
 
