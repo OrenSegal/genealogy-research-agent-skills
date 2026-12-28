@@ -68,7 +68,7 @@ Run them with `python3` and the full path of this skill's folder, from the famil
 | `scripts/family.py seen . WORD` | Before every search |
 | `scripts/family.py log . --for P2 --site ...` | After every search. It refuses "read, nothing found" without a control search, and a search that was already read to the end |
 | `scripts/family.py page tree.json out.html` | As soon as there are three people. See `references/page.md` |
-| `scripts/family.py share tree.json out.ged` | Before anything leaves the machine. Copies only approved fields, with living people blanked |
+| `scripts/family.py share tree.json out.ged` | Before anything leaves the machine. Copies only approved fields, with living people blanked. Beyond close family add `--wide` |
 | `scripts/lookup.py find WORD` | Before you search by hand: name forms, calendars, record routes and public archives. See `references/lookups.md` |
 
 A script checks form, not truth. It cannot tell that you opened the wrong man's record.
@@ -111,7 +111,7 @@ Finding people is half of it. The other half is something the family will open. 
 | `references/orchestration.md` | Running more than one agent, a personal agent or a schedule, picking a model, handing over |
 | `references/page.md` | Building or changing the family-facing page |
 
-The lookup scripts reach a few dozen public APIs. The big sites, FamilySearch among them, have to be searched in a browser, often by the owner. The skill covers paper records and family memory only.
+The lookup scripts reach a few dozen public APIs. The big sites, FamilySearch among them, have to be searched in a browser, often by the owner. The skill covers paper records and family memory only. **DNA is out of scope**: `references/privacy.md` says what to do when someone brings a result.
 
 A project's own dated rulings and its method file win over anything here.
 

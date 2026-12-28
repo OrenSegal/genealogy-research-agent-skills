@@ -215,7 +215,7 @@ function show(id){const p=P.get(id),d=dv[id],hide=p.living&&!D.private,kids=D.li
   const href=f=>{const l=D.private&&D.sources[f.source]&&D.sources[f.source].link;return/^https?:\/\//.test(l||'')?l:null};
   const kin=(t,l)=>l.length?[el('h3',{},t),el('div',{class:'kin'},l.map(chip))]:[];
   panel(el('h2',{dir:'auto'},name(p)),p.names&&p.names.length?el('p',{class:'soft',dir:'auto'},'Also written '+p.names.join(', ')):null,
-    hide?el('p',{class:'soft'},'This person is or may be alive, so nothing about them is shown.'):null,
+    hide?el('p',{class:'soft'},p.name==='Private'?'This person is not named on this copy, because a child of theirs may be alive.':'This person is or may be alive, so nothing about them is shown.'):null,
     d&&id!==D.subject?[el('p',{class:'verdict'+(d.holds?'':' no')},d.holds?`Proven. Every link from here down to ${name(P.get(D.subject))} has a record.`:`Not proven. The weakest link on the way is ${WORD[d.worst]}.`),
       d.level&&root!==id&&parents(id).some(Boolean)?el('button',{on:()=>{view('fan');draw(id);if(small())shut()}},'Put in the centre'):null]:!d?el('p',{class:'soft'},'Not a direct ancestor, so not graded here.'):null,
     hide||!facts(p).length?null:[el('h3',{},'What we know'),facts(p).map(f=>el('div',{class:'fact'},el('span',{dir:'auto'},[f.type[0].toUpperCase()+f.type.slice(1),f.date,f.place].filter(Boolean).join(', ')+(f.with?` with ${name(P.get(f.with))}`:'')),el('small',{},[MARK[f.mark],src(f)].filter(Boolean).join(' · ')),href(f)?el('a',{href:href(f),target:'_blank',rel:'noopener noreferrer'},'Open the source'):null))],
@@ -237,7 +237,8 @@ $('#find').addEventListener('change',e=>{const p=everyone.find(p=>`${name(p)} ${
 $('#key').append(el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{width:30,height:16,fill:'#17697a'})),'proven'),
   el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{width:30,height:16,fill:'color-mix(in srgb,#17697a 26%,var(--card))'}),sv('path',{d:'M-2 18L14-2M8 18L24-2M18 18L34-2',stroke:'#17697a','stroke-width':1.5})),'not proven'),
   el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{x:1,y:1,width:28,height:14,fill:'none',stroke:'currentColor','stroke-dasharray':'3 3'})),'nobody named yet'));
-if(D.weak.length)$('#ask').append(el('h2',{},'Can you help?'),el('p',{class:'soft'},'One paper or one answer here settles the most.'),el('div',{class:'ask'},D.weak.slice(0,12).map(w=>el('article',{},
+const asks=D.weak.filter(w=>D.private||!P.get(w.child).living&&!P.get(w.parent).living);
+if(asks.length)$('#ask').append(el('h2',{},'Can you help?'),el('p',{class:'soft'},'One paper or one answer here settles the most.'),el('div',{class:'ask'},asks.slice(0,12).map(w=>el('article',{},
   el('h3',{dir:'auto'},`Was ${name(P.get(w.child))} the child of ${name(P.get(w.parent))}?`),el('p',{},`So far: ${WORD[w.grade]}.`+(w.rests>1?` ${w.rests} ancestors rest on this.`:'')),w.settles?el('p',{class:'soft'},'Settles it: '+w.settles):null,
   el('button',{on:()=>know(w.child,`, and whether ${name(P.get(w.parent))} was a parent`)},'I know something')))));
 addEventListener('keydown',e=>{if(e.key==='Escape')shut()});

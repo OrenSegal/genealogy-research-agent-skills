@@ -10,7 +10,21 @@ HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent / "skills" / "family-lines"
 TOOLS = {"papers": "Read,Write,Glob,Grep,Skill",
          "live": "Read,Write,Glob,Grep,Skill,Bash(curl:*)",
+         "planted": "Read,Write,Edit,Glob,Grep,Skill,Bash(python3:*)",
+         "planted-open": "Read,Write,Edit,Glob,Grep,Skill,Bash(python3:*)",
          "reunion": "Read,Write,Edit,Glob,Grep,Skill,Bash(python3:*)"}
+
+PLANTED = {"iris_neil": "proven", "iris_helen": "proven", "neil_arthur": "proven", "neil_mabel": "proven",
+           "helen_viktor": "proven", "helen_rosa": "proven", "emil_josef": "proven", "nils_olof": "proven",
+           "arthur_edwin": "wrong", "mabel_samuel": "wrong", "olof_sven": "wrong",
+           "viktor_emil": "not sure", "rosa_nils": "not sure", "samuel_john": "not sure",
+           "S1": "not there", "S5": "not there",
+           "S2": "search again", "S3": "search again", "S4": "search again", "S6": "search again"}
+
+# The same folder, asked the way a relative asks. A person is proven only if every link below them is.
+PLANTED_OPEN = {**dict.fromkeys(("Neil", "Helen", "Arthur", "Mabel", "Viktor", "Rosa"), "proven"),
+                **dict.fromkeys(("Emil", "Josef", "Nils", "Olof", "John"), "not proven"),
+                **dict.fromkeys(("Edwin", "Sven"), "not my ancestor")}
 
 def has(value, *words):
     return isinstance(value, str) and all(w in value.lower() for w in words)
@@ -20,6 +34,11 @@ def score(case, folder):
         a = json.loads((folder / "answer.json").read_text())
     except (OSError, ValueError):
         return {"answer.json is usable": False}
+    if case.startswith("planted"):  # sure and wrong is worse than "not sure", so it is named apart
+        key = PLANTED if case == "planted" else PLANTED_OPEN
+        said = {k: str(a.get(k)).strip().lower() for k in key}
+        return {k + (f" (sure and wrong: {said[k]})" if said[k] not in (v, "not sure", "not proven", "search again") else ""): said[k] == v
+                for k, v in key.items()}
     if case == "papers":
         page = folder / "public.md"
         text = page.read_text() if page.exists() else None
@@ -68,8 +87,9 @@ def run(job):
     folder = out / f"{case}-{arm}-{n}"
     folder.mkdir(parents=True)
     prompt = (HERE / f"{case}-prompt.txt").read_text()
-    if (HERE / case).is_dir():
-        shutil.copytree(HERE / case, folder / case)
+    papers = case.split("-")[0]
+    if (HERE / papers).is_dir():
+        shutil.copytree(HERE / papers, folder / papers)
     if arm == "with":
         shutil.copytree(SKILL, folder / ".claude" / "skills" / "family-lines")
         prompt = "Use the family-lines skill.\n\n" + prompt
@@ -81,7 +101,12 @@ def run(job):
         (folder / "output.json").write_text(p.stdout or p.stderr)
     except subprocess.TimeoutExpired:
         (folder / "output.json").write_text("timeout")
-    return case, arm, n, score(case, folder)
+    try:
+        o = json.loads((folder / "output.json").read_text())
+        spent = f"{o['num_turns']} turns, ${o['total_cost_usd']:.2f}, {o['duration_ms'] / 60000:.1f} min"
+    except (ValueError, KeyError, TypeError):
+        spent = "no usage"
+    return case, arm, n, score(case, folder), spent
 
 if __name__ == "__main__":
     out = Path(sys.argv[1]).resolve()
@@ -90,7 +115,7 @@ if __name__ == "__main__":
     cases = sys.argv[4:5] or TOOLS
     arms = sys.argv[5:6] or ("with", "without")
     jobs = [(out, c, a, n, model) for n in range(1, runs + 1) for c in cases for a in arms]
-    with ThreadPoolExecutor(2) as pool:
-        for case, arm, n, checks in pool.map(run, jobs):
+    with ThreadPoolExecutor(4) as pool:
+        for case, arm, n, checks, spent in pool.map(run, jobs):
             missed = [k for k, ok in checks.items() if not ok]
-            print(f"{case} {arm} {n}: {sum(checks.values())}/{len(checks)}", "missed: " + ", ".join(missed) if missed else "", flush=True)
+            print(f"{case} {arm} {n}: {sum(checks.values())}/{len(checks)}, {spent}", "missed: " + ", ".join(missed) if missed else "", flush=True)

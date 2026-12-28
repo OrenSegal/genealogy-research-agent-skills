@@ -29,7 +29,7 @@ It asks which agents you use. Leave out `-g` to install for one project only.
 /plugin install family-lines --marketplace OrenSegal/genealogy-research-agent-skills
 ```
 
-**A personal agent, such as OpenClaw or Hermes:** download the repository, then for OpenClaw run `openclaw skills install ./skills/family-lines`. For Hermes copy that folder to `~/.hermes/skills/`. We took both from their documentation and have not run them. Read [the rules for agents that run alone](skills/family-lines/references/orchestration.md#personal-agents-and-schedules) first.
+**A personal agent, such as OpenClaw or Hermes:** download the repository, then for OpenClaw run `openclaw skills install ./skills/family-lines`. For Hermes copy that folder to `~/.hermes/skills/`. In both we checked that the skill installs and is listed as ready (OpenClaw 2026.12.22, Hermes 0.19). We have not run a research task in either. Read [the rules for agents that run alone](skills/family-lines/references/orchestration.md#personal-agents-and-schedules) first.
 
 **Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.
 
@@ -72,6 +72,7 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 - **It does not search the big sites by itself.** FamilySearch, Ancestry and MyHeritage need your sign-in and limit automatic searches. The agent gives you the exact search, and you send back what you find.
 - **It does not sneak past a site that says no.** A site that refuses is closed for every agent on your project, and you get the address to open yourself.
+- **It does not touch DNA.** Results speak for relatives who never agreed, and AI agents handle them badly. Use the testing company's own tools.
 - **It does not replace your judgement.** It is told to ask before it adds anyone to your tree. Check that it did.
 
 ## Does it help?
@@ -89,7 +90,7 @@ In the reunion test, every run without the skill named living relatives on a pub
 
 ## Privacy
 
-Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive. The lookup refuses to send the full name of anyone in your tree who may be alive. A shared page hides living people, but it still names their parents, so think before it goes beyond the family.
+Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive. The lookup refuses to send the full name of anyone in your tree who may be alive. A shared page hides living people but still names their parents. For anyone beyond close family, add `--wide` to hide the parents too.
 
 ## Credit
 

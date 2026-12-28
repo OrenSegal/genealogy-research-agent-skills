@@ -9,6 +9,7 @@
   family.py log FOLDER ...           add one search to the log. "log --help" for the fields
   family.py page tree.json OUT.html  the family page, one file. Living people blanked. --private keeps them
   family.py share tree.json OUT      copy without living people. OUT ends in .json or .ged
+                                     page and share take --wide: the parents of the living are blanked too
 
 "check" exits 1 when there is an error. "share" and "page" write nothing if a living person's name
 would leak. The shape of tree.json is in references/ledger.md. Python 3.10+, no packages, no network.
@@ -287,8 +288,9 @@ def words(text):
     return {w for w in re.findall(r"\w+", str(text).casefold()) if len(w) > 1}
 
 
-def public(tree):
-    """Copy approved fields only, with new ids. A living person keeps a place in the tree and nothing else."""
+def public(tree, wide=False):
+    """Copy approved fields only, with new ids. A living person keeps a place in the tree and nothing else.
+    Wide: so do their parents, because "Living, child of two named people" is one person."""
     alive, new = living(tree), {p["id"]: f"P{n}" for n, p in enumerate(tree["people"], 1)}
     seen = {i: s["seen"] for i, s in tree["sources"].items()}
 
@@ -297,15 +299,17 @@ def public(tree):
         return {**row, **({"with": new[f["with"]]} if f.get("with") else {}),
                 **({"seen": seen[f["source"]]} if f.get("source") in seen else {})}
 
-    people = [{"id": new[p["id"]], "name": "Living", "living": True} if p["id"] in alive else
+    lone = {x["parent"] for x in tree["links"] if x["child"] in alive and x["grade"] != "disproved"} - alive if wide else set()
+    hidden = alive | lone
+    people = [{"id": new[p["id"]], "name": "Private" if p["id"] in lone else "Living", "living": True} if p["id"] in hidden else
               {"id": new[p["id"]], "name": p["name"], "surname": p.get("surname"), "sex": p.get("sex"),
                "names": p.get("names", []),
-               "facts": [fact(f) for f in p.get("facts", []) if f.get("with") not in alive]} for p in tree["people"]]
+               "facts": [fact(f) for f in p.get("facts", []) if f.get("with") not in hidden]} for p in tree["people"]]
     links = [{"child": new[x["child"]], "parent": new[x["parent"]], "kind": x.get("kind", "birth"), "grade": x["grade"]}
              for x in tree["links"] if x["grade"] != "disproved"]
     used = {f.get("place") for p in people for f in p.get("facts", [])}
     places = {k: {n: v[n] for n in ("at", "region") if n in v} for k, v in tree.get("places", {}).items() if k in used}
-    return alive, {"subject": new[tree["subject"]], "people": people, "links": links, "places": places}
+    return hidden, {"subject": new[tree["subject"]], "people": people, "links": links, "places": places}
 
 
 def leaks(tree, alive, out):
@@ -314,7 +318,7 @@ def leaks(tree, alive, out):
     names = lambda p: [p["name"], *p.get("names", [])]
     dead = {w for p in tree["people"] if p["id"] not in alive for n in names(p) for w in words(re.split(r"[(,;]", n)[0])}
     hidden = [words(n) for p in tree["people"] if p["id"] in alive for n in names(p)]
-    private, full = set().union(*hidden, set()) - dead - {"living"}, [w for w in hidden if len(w) > 1]
+    private, full = set().union(*hidden, set()) - dead - {"living", "private"}, [w for w in hidden if len(w) > 1]
     found = []
     for p in out["people"]:
         if p.get("living"):
@@ -327,12 +331,12 @@ def leaks(tree, alive, out):
     return found
 
 
-def shared(tree):
+def shared(tree, wide=False):
     """The tree without living people, or None when a name would leak."""
-    alive, out = public(tree)
+    alive, out = public(tree, wide)
     found = leaks(tree, alive, out)
     if found:
-        print("A living person's name is in the shared copy. Nothing was written.")
+        print("The name of a living or blanked person is in the shared copy. Nothing was written.")
         print("\n".join(found))
         return None, alive
     return out, alive
@@ -346,26 +350,26 @@ def load(path):
     return tree
 
 
-def share(path, target):
+def share(path, target, wide=False):
     target = Path(target)
     if target.suffix not in (".json", ".ged"):
         print("OUT must end in .json or .ged")
         return 2
     tree = load(path)
-    out, alive = shared(tree) if tree else (None, None)
+    out, alive = shared(tree, wide) if tree else (None, None)
     if not out:
         return 1
     text, skipped = gedcom.write(out) if target.suffix == ".ged" else (
         json.dumps(out, ensure_ascii=False, indent=1) + "\n", 0)
     target.write_text(text, encoding="utf-8")
-    print(f"{target}: {len(tree['people'])} people, {len(alive)} shown only as Living. "
+    print(f"{target}: {len(tree['people'])} people, {len(alive)} blanked. "
           "Names inside photos and file names are not checked.")
     if skipped:
         print(f"{skipped} step-parent links left out: GEDCOM has no word for them.")
     return 0
 
 
-def page(path, target, private=False, title=None):
+def page(path, target, private=False, title=None, wide=False):
     """One html file that calls no site: fan, timeline, map, a card per person, the open questions."""
     tree = load(path)
     if not tree:
@@ -374,7 +378,7 @@ def page(path, target, private=False, title=None):
     if private:
         out = {**tree, "links": [x for x in tree["links"] if x["grade"] != "disproved"]}
     else:
-        out, _ = shared(tree)
+        out, alive = shared(tree, wide)
         if out and any(len(words(p["name"])) > 1 and words(p["name"]) <= words(title or "") for p in tree["people"] if p["id"] in alive):
             print("The title names a living person. Nothing was written.")
             out = None
@@ -400,7 +404,8 @@ def page(path, target, private=False, title=None):
     Path(target).write_text(html.replace("/*LAND*/[]", land.strip()).replace("/*TREE*/{}", data), encoding="utf-8")
     print(f"{target}: {len(out['people'])} people. " + (
         f"PRIVATE, living people included ({len(alive)}). Do not share it." if private else
-        f"{len(alive)} shown only as Living. Look at it yourself before you send it."))
+        f"{len(alive)} blanked. Look at it yourself before you send it."
+        + ("" if wide else " For anyone beyond close family, build it with --wide.")))
     return 0
 
 
@@ -556,6 +561,7 @@ def main():
     s = sub.add_parser("share")
     s.add_argument("tree")
     s.add_argument("out")
+    s.add_argument("--wide", action="store_true", help="for anyone beyond close family: blank the parents of the living too")
     s = sub.add_parser("import")
     s.add_argument("gedcom")
     s.add_argument("folder")
@@ -563,8 +569,10 @@ def main():
     s = sub.add_parser("page")
     s.add_argument("tree")
     s.add_argument("out")
-    s.add_argument("--private", action="store_true", help="for the owner only: living people, sources and reasons")
     s.add_argument("--title")
+    s = s.add_mutually_exclusive_group()
+    s.add_argument("--private", action="store_true", help="for the owner only: living people, sources and reasons")
+    s.add_argument("--wide", action="store_true", help="for anyone beyond close family: blank the parents of the living too")
     s = sub.add_parser("next")
     s.add_argument("folder")
     s.add_argument("-n", type=int, default=5)
@@ -590,11 +598,11 @@ def main():
     if a.do == "check":
         return check(a.tree)
     if a.do == "share":
-        return share(a.tree, a.out)
+        return share(a.tree, a.out, a.wide)
     if a.do == "import":
         return bring(a.gedcom, a.folder, a.subject)
     if a.do == "page":
-        return page(a.tree, a.out, a.private, a.title)
+        return page(a.tree, a.out, a.private, a.title, a.wide)
     if a.do == "next":
         return following(a.folder, a.n)
     if a.do == "seen":

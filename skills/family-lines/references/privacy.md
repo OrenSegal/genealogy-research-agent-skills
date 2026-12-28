@@ -17,10 +17,11 @@ Anyone born within about the last 110 years with no death record is **possibly l
 | Stopped | Not stopped |
 |---|---|
 | `share` and `page` copy approved fields only, give everyone a new id, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names` |
+| `--wide` on both also blanks the parents of living people | A family small enough to guess from the grandparents |
 | `lookup.py` does not send a living person's full name | What you type into a browser or another tool |
 | The page loads nothing and sends nothing | What the reader does with the file |
 
-**A blanked person can still be found.** "Living", child of two named parents who died in a small town, is one person. And a shared tree shows the mother's maiden name, which some banks still use as a security question. Before a page goes beyond close family, ask the owner whether the parents of living people should be left out too.
+**A blanked person can still be found.** "Living", child of two named parents who died in a small town, is one person. And a shared tree shows the mother's maiden name, which some banks still use as a security question. So for anything beyond close family use `--wide`, and say no to a public page without it.
 
 **Test the net before you trust it.** Put a made-up living name into a copy of the tree, in a place field, and see that the export stops.
 
@@ -34,6 +35,12 @@ Check the whole output, not the visible text: maiden names, transliterations, im
 - Consent to be recorded is not consent to be quoted publicly, and consent to store a photograph is not consent to display it. Ask for each separately.
 - A child's agreement does not count. Ask the parent.
 - Never run face matching or reverse-image search on a living person, and never identify someone from a face.
+
+## DNA is out of scope
+
+Do not ask for DNA results, open them, upload them or work anything out from them: no raw files, match lists, shared-segment figures or ethnicity estimates. A result speaks for relatives who never agreed, it can expose a parentage nobody asked about, and an AI agent is not the place for it. Some models refuse it halfway, which is worse than not starting.
+
+If the owner says "a DNA test showed this", do three things. Log it as something a relative told you. Grade the link C at most, with the paper record that would settle it. Point them to the testing company's own tools or a genetic genealogist for the rest. Never write whose test it was in a file that will be shared.
 
 ## Sensitive matters
 

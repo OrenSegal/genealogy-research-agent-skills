@@ -122,6 +122,16 @@ class Family(Base):
         self.by["P3"]["facts"][0]["place"] = "Dani's album"
         self.assertEqual(quiet(family.share, self.file(), self.dir / "x.json")[0], 1)
 
+    def test_a_wide_copy_blanks_the_parents_of_the_living(self):
+        for name in ("out.json", "out.ged"):
+            self.assertEqual(quiet(family.share, self.file(), self.dir / name, True)[0], 0)
+            text = (self.dir / name).read_text(encoding="utf-8")
+            for secret in ("Dana", "Peter", "Clara", "2004", "1934"):
+                self.assertNotIn(secret, text)
+            self.assertIn("Harold", text)
+        self.by["P8"]["facts"][0]["place"] = "Clara's house"
+        self.assertEqual(quiet(family.share, self.file(), self.dir / "x.json", True)[0], 1)
+
     def test_a_note_in_a_dead_persons_name_stops_the_export(self):
         self.by["P2"]["name"] = "Peter Almasi (father of Dana Almasi)"
         self.assertEqual(quiet(family.share, self.file(), self.dir / "out.json")[0], 1)

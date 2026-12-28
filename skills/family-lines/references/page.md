@@ -4,10 +4,11 @@ The research is for the family. A log nobody opens has told nobody where they co
 
 ```
 python3 <skill folder>/scripts/family.py page tree.json family.html --title "The Almasi family"
+python3 <skill folder>/scripts/family.py page tree.json reunion.html --wide
 python3 <skill folder>/scripts/family.py page tree.json research.html --private
 ```
 
-The first is for relatives. The second is for the owner only: it names living people and shows the sources, the reason for each grade, and what would settle it. Both come from `tree.json`, so they cannot drift apart. Never edit the output. Change the tree and build again.
+The first is for close relatives. The second is for everyone else: it blanks the parents of living people too, so nobody can be worked out from them. The third is for the owner only: it names living people and shows the sources, the reason for each grade, and what would settle it. All come from `tree.json`, so they cannot drift apart. Never edit the output. Change the tree and build again.
 
 ## What it shows
 
