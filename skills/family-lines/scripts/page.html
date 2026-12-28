@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Our family</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f7,#0f1719);--card:light-dark(#fff,#192427);--ink:light-dark(#152125,#e6eef0);--soft:light-dark(#52646a,#a0b3b9);--line:light-dark(#c9d5d8,#33454a);--go:light-dark(#0b6272,#79cfdf);--warn:light-dark(#9a3b12,#ffad85);--land:light-dark(#fff,#223136);--sea:light-dark(#dbe7ea,#131e21);
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main,footer{max-width:1180px;margin:auto;padding:0 max(16px,3vw)}
+header{padding-top:28px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,46px)}h2{font-size:27px;margin:44px 0 6px}
+p{margin:6px 0;max-width:66ch}.soft{color:var(--soft)}
+.secret{background:var(--warn);color:var(--bg);padding:8px 14px;border-radius:6px;font-weight:600;margin:0 0 18px;max-width:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 14px}
+button:hover{border-color:var(--go)}:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 10px}
+.bar [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#find{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 12px;flex:1 1 180px;max-width:280px;margin-left:auto}
+.stage{position:relative;min-height:200px}.view{transition:opacity .35s}.view[hidden]{display:none}
+#fan svg,#map svg{display:block;width:100%;height:auto;user-select:none}
+.w{cursor:pointer;outline:none;transition:opacity .3s}
+.w path{stroke:var(--bg);stroke-width:3}.w text{text-anchor:middle;font-family:var(--serif);pointer-events:none}
+.w .hatch{pointer-events:none;stroke:none}
+.w:hover path:first-child{filter:brightness(1.08)}
+.w:focus-visible path:first-child,.w[aria-expanded=true] path:first-child{stroke:var(--ink);stroke-width:5}
+.ghost path{fill:transparent;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 5}.ghost text{fill:var(--soft)}
+.time{display:flex;gap:12px;align-items:center;margin:8px 0}.time input{flex:1;accent-color:var(--go);min-height:44px}
+#year{font:600 24px var(--serif);min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--soft)}.key svg{width:30px;height:16px;vertical-align:-3px;margin-right:6px}
+#time{position:relative}
+.row{display:grid;grid-template-columns:minmax(110px,210px) 1fr;gap:12px;align-items:center;width:100%;border:0;background:none;padding:2px 0;min-height:40px;text-align:left;border-radius:4px}
+.row b{font:500 16px var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{position:relative;height:22px;background:linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.life{position:absolute;inset-block:2px;border-radius:3px}.life.open{mask:linear-gradient(90deg,#000 55%,transparent)}
+.dot{position:absolute;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--bg);border:2px solid var(--ink)}
+.now{position:absolute;inset-block:0;width:2px;background:var(--go)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-left:min(222px,calc(35% + 0px))}
+#map svg{background:var(--sea);border-radius:10px}#map .land{fill:var(--land);stroke:var(--line);stroke-width:1}
+.spot{cursor:pointer;outline:none;transition:opacity .4s}.spot text{font:500 19px var(--serif);fill:var(--ink);paint-order:stroke;stroke:var(--sea);stroke-width:5px}
+#news{font:500 19px var(--serif);min-height:1.5em}.spot circle{transition:r .4s}
+#card{position:fixed;z-index:5;inset:12px 12px 12px auto;width:min(430px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;background:var(--card);border-radius:14px;padding:18px 22px 26px;box-shadow:0 8px 44px #0005;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility .35s}
+#card.shut{transform:translateX(calc(100% + 24px));visibility:hidden}
+#card h2{margin:0;font-size:30px}#card h3{font-size:19px;margin:20px 0 6px}.close{float:right}
+.verdict{border-left:4px solid var(--go);padding:2px 12px;margin:14px 0}.verdict.no{border-color:var(--warn);border-left-style:dashed}
+.chain{display:flex;flex-direction:column;margin:8px 0}.chain button{align-self:flex-start;min-height:36px;padding:3px 12px}
+.join{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--soft);margin-left:18px;border-left:4px solid var(--go);padding:5px 12px}
+.join.no{border-left-style:dashed;border-color:var(--warn)}.join b{color:var(--ink)}
+.fact{padding:7px 0;border-top:1px solid var(--line)}.fact small,.fact a{display:block;font-size:14px}.fact small{color:var(--soft)}
+a{color:var(--go)}.kin{display:flex;flex-wrap:wrap;gap:8px}
+.ask{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:14px}
+.ask article{background:var(--card);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}.ask button{align-self:flex-start;margin-top:auto}
+textarea{width:100%;min-height:110px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+footer{margin-block:48px;font-size:14px;color:var(--soft)}
+@media(max-width:640px){#card{inset:auto 0 0;width:100%;max-height:78vh;border-radius:16px 16px 0 0}#card.shut{transform:translateY(105%)}#find{max-width:none;margin:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{#card,.bar,.time{display:none}}
+</style>
+</head>
+<body>
+<header><p class="secret" hidden>Private. This page names living people. Do not share it.</p><h1 dir="auto"></h1><p id="sum" class="soft"></p></header>
+<main>
+<div class="bar" id="views"></div>
+<div class="stage"><div class="view" id="fan"></div><div class="view" id="time" hidden></div><div class="view" id="map" hidden></div></div>
+<div class="time"><button id="play">Play</button><input id="when" type="range" aria-label="Year"><output id="year"></output></div>
+<p id="news" aria-live="off"></p>
+<div class="key" id="key"></div>
+<section id="ask"></section>
+</main>
+<footer>This page works offline and sends nothing anywhere. Striped means not proven: somewhere below that person a link rests on memory, a guess or an unsettled record.</footer>
+<aside id="card" class="shut" aria-label="Person" tabindex="-1"></aside>
+<script>
+const D=/*TREE*/{},LAND=/*LAND*/[];
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+// Every text from the tree goes in as text, never as markup.
+const el=(t,a={},...kids)=>{const e=a.svg?document.createElementNS(NS,t):document.createElement(t);
+  for(const[k,v]of Object.entries(a))if(k==='on')e.addEventListener('click',v);else if(k!=='svg'&&v!=null)e.setAttribute(k,v);
+  e.append(...kids.flat(9).filter(k=>k!=null&&k!==''));return e};
+const sv=(t,a,...k)=>el(t,{...a,svg:1},...k);
+const P=new Map(D.people.map(p=>[p.id,p])),dv=D.derived,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const name=p=>p.name||'No name yet',facts=p=>p.facts||[];
+const WORD={A:'proven by an original record',B:'proven by an index or a printed book',Bf:'a relative’s word, no record yet',C:'probable, not settled',D:'a guess, a story or an online tree'};
+const MARK={d:'documented',f:'told by family',g:'guess'},SEEN={image:'the original was read',index:'an index or a book was read',told:'a relative said it',compiled:'an online tree or a family history'};
+const yr=t=>{const m=String(t||'').match(/(?<!\d)(1\d{3}|20\d\d)(?!\d)/);return m?+m[1]:null};
+const of=(p,...t)=>{for(const k of t){const f=facts(p).find(f=>f.type===k&&yr(f.date));if(f)return yr(f.date)}return null};
+const born=p=>of(p,'birth','baptism'),died=p=>of(p,'death','burial');
+const rough=(p,...t)=>{const y=of(p,...t);if(!y)return'';const f=facts(p).find(f=>t.includes(f.type)&&yr(f.date)===y);return(/^\d{4}(-|$)/.test(f.date)?'':'~')+y};
+const life=p=>{if(p.living&&!D.private)return'';const b=rough(p,'birth','baptism'),d=rough(p,'death','burial');return b&&d?`${b}–${d}`:b?'b. '+b:d?'d. '+d:''};
+const up=(id,kind)=>D.links.filter(x=>x.child===id&&(!kind||(x.kind||'birth')===kind));
+const parents=id=>{let l=up(id,'birth');if(!l.length)l=up(id);const s=[null,null];
+  for(const x of l){const q=P.get(x.parent);let i=q.sex==='f'?1:0;if(s[i])i=1-i;if(!s[i])s[i]=q.id}return s};
+
+// One colour for each of the four grandparent lines. It stays with the person when the fan moves.
+const HUE=['#4b6a70','#17697a','#a04a2c','#17697a','#3a7550','#a04a2c','#8a3a63'],tint=new Map();
+(function paint(id,g,k){if(!id||g>30||tint.has(id))return;tint.set(id,HUE[g<3?2**g-1+k:3+(k>>g-2)]);parents(id).forEach((q,i)=>paint(q,g+1,2*k+i))})(D.subject,0,0);
+const colour=id=>tint.get(id)||'#5d6d72',ok=id=>dv[id]&&dv[id].holds;
+
+// ---- fan
+const small=()=>innerWidth<640,T=a=>a*Math.PI/180,xy=(r,a)=>`${(r*Math.sin(T(a))).toFixed(1)} ${(-r*Math.cos(T(a))).toFixed(1)}`;
+const wedge=c=>`M${xy(c.r0,c.a)}L${xy(c.r1,c.a)}A${c.r1} ${c.r1} 0 0 1 ${xy(c.r1,c.b)}L${xy(c.r0,c.b)}A${c.r0} ${c.r0} 0 0 0 ${xy(c.r0,c.a)}Z`;
+let root=D.subject,cells=new Map(),run=0;
+const svg=sv('svg',{viewBox:'-500 -500 1000 512',role:'group','aria-label':'Fan of ancestors'},
+  sv('defs',{},sv('pattern',{id:'h',width:9,height:9,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},sv('rect',{width:3,height:9,fill:'var(--card)',opacity:.55}))));
+$('#fan').append(svg);
+function depth(id,g=0){return g>=(small()?3:5)?g:Math.max(g,...parents(id).filter(Boolean).map(q=>depth(q,g+1)))}
+function plan(id){const out=new Map(),n=Math.max(2,Math.min(small()?3:5,depth(id)+1)),R=[0,small()?130:105];
+  for(let g=1;g<=n;g++)R.push(R[1]+(495-R[1])*g/n);
+  (function go(i,g,k,from){const s=180/2**g,c={g,a:-90+k*s,b:-90+(k+1)*s,r0:R[g],r1:R[g+1],id:i,from};let key=i||`?${from}${k%2}`;while(out.has(key))key+='+';out.set(key,c);
+    if(i&&g<n&&!(P.get(i).living&&!D.private&&!parents(i).some(Boolean)))parents(i).forEach((q,j)=>go(q,g+1,2*k+j,i))})(id,0,0,null);return out}
+function label(c){const p=c.id&&P.get(c.id),arc=T(c.b-c.a)*(c.r0+c.r1)/2,th=c.r1-c.r0,flat=c.g<2||arc>th*1.1;
+  const H=(flat?th:arc)-10,k=small()?1.75:1,r=(c.r0+c.r1)/2;
+  const chord=c.g?2*Math.sqrt(Math.max(1,c.r1**2-(r+th*.3)**2)):c.r1*1.5,W=(flat?Math.min(arc,chord):th)-12;
+  let words=p?name(p).split(/\s+/):['?'],sub=p?life(p):'',z=[30,27,24,21,18,16][c.g]*k,lines;const wide=(t,z)=>t.length*z*.5;
+  const fit=z=>words.reduce((l,w)=>{const n=l.length-1;if(n>=0&&wide(l[n]+' '+w,z)<=W)l[n]+=' '+w;else l.push(w);return l},[]);
+  const top=z,fits=()=>{for(z=top;z>=11*k;z-=1){lines=fit(z);if(lines.every(l=>wide(l,z)<=W)&&(lines.length+(sub?.85:0))*z*1.1<=H)return true}return false};
+  // Too long for the wedge: initials and the last name, then cut. The card has the full name.
+  if(!fits()){const last=words.at(-1);words=[...words.slice(0,-1).map(w=>w[0]+'.'),last];if(!fits()){sub='';words=[words.slice(0,-1).join(' '),last].filter(Boolean);z=12*k;const n=Math.max(3,Math.floor(W/z/.5)-1);words[words.length-1]=last.length>n?last.slice(0,n)+'…':last;if(!fits()){z=11*k;lines=fit(z)}}}
+  if((lines.length+(sub?.85:0))*z*1.1>H)sub='';
+  const h=(lines.length+(sub?.85:0))*z*1.1,t=sv('text',{'font-size':z});let y=-h/2;
+  for(const l of lines){y+=z*1.1;t.append(sv('tspan',{x:0,y:(y-z*.28).toFixed(1)},l))}
+  if(sub){y+=z*.95;t.append(sv('tspan',{x:0,y:(y-z*.28).toFixed(1),'font-size':z*.78},sub))}
+  return{t,flat}}
+function place(c){const e=c.e,m=(c.a+c.b)/2;for(const q of e.querySelectorAll('path'))q.setAttribute('d',wedge(c));
+  const r=c.g?(c.r0+c.r1)/2:c.r1*.5,turn=c.g===0?0:c.flat?m:m<0?m+90:m-90;
+  e.lastChild.setAttribute('transform',`translate(${xy(r,c.g?m:0)}) rotate(${turn.toFixed(1)})`);e.style.opacity=c.o*(c.fade??1)}
+function draw(id,first){root=id;const next=plan(id),old=cells,mine=++run;
+  for(const[key,c]of next){const was=old.get(key),p=c.id&&P.get(c.id),solid=c.id&&ok(c.id);
+    const e=sv('g',{class:'w'+(p?'':' ghost'),role:'button',tabindex:0,'aria-label':p?`${name(p)} ${life(p)}. ${solid?'Proven':'Not proven'}`:`Unknown parent of ${name(P.get(c.from))}. Do you know?`},
+      sv('path',p?{fill:solid?colour(c.id):`color-mix(in srgb,${colour(c.id)} 26%,var(--card))`}:{}),p&&!solid?sv('path',{class:'hatch',fill:'url(#h)'}):null);
+    const L=label(c);if(p)L.t.setAttribute('fill',solid?'#fff':'var(--ink)');e.append(L.t);
+    const open=()=>p?show(c.id):know(c.from);e.addEventListener('click',open);e.addEventListener('keydown',v=>{if(v.key==='Enter'||v.key===' '){v.preventDefault();open()}});
+    Object.assign(c,{e,flat:L.flat,o:1,key});
+    c.was=was?{a:was.a,b:was.b,r0:was.r0,r1:was.r1,o:1}:{a:c.a,b:c.b,r0:c.r0+(first?-40:70),r1:c.r1+(first?-40:70),o:0};
+    c.to={a:c.a,b:c.b,r0:c.r0,r1:c.r1,o:1}}
+  svg.querySelectorAll('.w').forEach(e=>e.remove());
+  const gone=[...old].filter(([k])=>!next.has(k)).map(([,c])=>c);
+  for(const c of gone){c.was={a:c.a,b:c.b,r0:c.r0,r1:c.r1,o:1};c.to={...c.was,r0:Math.max(0,c.r0-60),r1:Math.max(1,c.r1-60),o:0};c.e.style.pointerEvents='none';svg.append(c.e)}
+  for(const c of next.values())svg.append(c.e);
+  cells=next;const all=[...gone,...next.values()],t0=performance.now(),span=still?1:first?700:620;
+  const back=$('#home');if(back)back.hidden=id===D.subject;
+  (function step(now){if(mine!==run)return;const u=Math.min(1,Math.max(0,(now-t0)/span)),e=1-(1-u)**3;
+    for(const c of all){for(const k in c.to)c[k]=c.was[k]+(c.to[k]-c.was[k])*e;place(c)}
+    if(u<1)requestAnimationFrame(step);else gone.forEach(c=>c.e.remove())})(t0);
+  tick()}
+
+// ---- time
+const everyone=D.people.filter(p=>!(p.living&&!D.private)),ys=everyone.flatMap(p=>facts(p).map(f=>yr(f.date))).filter(Boolean);
+const now=new Date().getFullYear(),lo=ys.length?Math.floor((Math.min(...ys)-5)/10)*10:1900,hi=ys.length?Math.min(now,Math.max(...ys)+5):now,when=$('#when');
+when.min=lo;when.max=hi;when.value=hi;
+const events=everyone.flatMap(p=>facts(p).map(f=>({p,f,y:yr(f.date)}))).filter(e=>e.y).sort((a,b)=>a.y-b.y);
+const pc=y=>100*(y-lo)/(hi-lo||1),bars=[];
+{const rows=everyone.filter(p=>born(p)||died(p)).sort((a,b)=>(born(a)||died(a)-60)-(born(b)||died(b)-60));
+ for(const p of rows){const a=born(p)||died(p)-60,b=died(p)||Math.min(hi,a+70),solid=ok(p.id);
+  const bar=el('span',{class:'life'+(died(p)?'':' open'),style:`left:${pc(a)}%;background:${solid?colour(p.id):`repeating-linear-gradient(45deg,${colour(p.id)} 0 5px,color-mix(in srgb,${colour(p.id)} 30%,var(--card)) 5px 10px)`}`});
+  const dots=facts(p).filter(f=>yr(f.date)&&!['birth','baptism','death','burial'].includes(f.type)).map(f=>{const d=el('span',{class:'dot',title:`${f.type} ${f.date}`,style:`left:${pc(yr(f.date))}%`});d.y=yr(f.date);return d});
+  const row=el('button',{class:'row',on:()=>show(p.id)},el('b',{dir:'auto'},name(p)),el('span',{class:'track'},bar,dots,el('span',{class:'now'})));
+  bars.push({a,b,bar,dots,row,line:row.querySelector('.now')});$('#time').append(row)}
+ $('#time').append(rows.length?el('div',{class:'axis'},el('span',{},lo),el('span',{},Math.round((lo+hi)/2)),el('span',{},hi)):el('p',{class:'soft'},'No dates yet.'))}
+function tick(){const y=+when.value,all=y>=hi;$('#year').textContent=all?'All years':y;
+  for(const c of cells.values()){const p=c.id&&P.get(c.id),b=p&&born(p),d=p&&died(p);c.fade=all||!p?1:b?(y<b?.1:d&&y>d?.5:1):.3;c.e.style.opacity=c.o*c.fade}
+  for(const r of bars){r.bar.style.width=Math.max(0,pc(Math.min(r.b,y))-pc(r.a))+'%';r.line.style.left=pc(y)+'%';r.line.hidden=all;r.dots.forEach(d=>d.style.opacity=d.y<=y?1:0)}
+  for(const s of spots){const past=s.rows.filter(r=>r.y&&r.y<=y||all);s.g.style.opacity=past.length?1:.12;
+    s.c.setAttribute('r',(s.region?20:7)+4*Math.sqrt(past.length))}
+  const e=all?null:events.findLast(e=>e.y<=y);$('#news').textContent=e?`${e.y}: ${name(e.p)}, ${[e.f.type,e.f.place].filter(Boolean).join(', ')}`:'';
+  $('#news').hidden=all}
+let playing=0;
+function stop(){playing=0;$('#play').textContent='Play'}
+$('#play').onclick=()=>{if(playing)return stop();const id=playing=performance.now(),from=+when.value>=hi?lo:+when.value,ms=(hi-from)*90;$('#play').textContent='Pause';
+  (function go(t){if(playing!==id)return;const u=Math.max(0,(t-id)/ms);when.value=from+(hi-from)*Math.min(1,u);tick();u<1?requestAnimationFrame(go):stop()})(id)};
+when.oninput=()=>{stop();tick()};
+
+// ---- map. Dots only: no line is drawn, because nobody recorded the road between two places.
+const spots=[];
+{const at=Object.entries(D.places||{}).filter(([,v])=>Array.isArray(v.at)&&v.at.length===2);
+ if(at.length){const my=l=>Math.log(Math.tan(Math.PI/4+T(Math.max(-84,Math.min(84,l)))/2))*180/Math.PI,xs=at.map(([,v])=>v.at[1]),yy=at.map(([,v])=>my(v.at[0]));
+  let w=Math.max(9,(Math.max(...xs)-Math.min(...xs))*1.5),h=Math.max(5,(Math.max(...yy)-Math.min(...yy))*1.7);const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...yy)+Math.min(...yy))/2;
+  if(w/h<1.8)w=h*1.8;else h=w/1.8;const k=1000/w,X=x=>(x-cx+w/2)*k,Y=l=>(cy+h/2-my(l))*k,H=h*k;let d='';
+  for(const r of LAND){let hit=0,s='';const n=[1e9,1e9,-1e9,-1e9];for(let i=0;i<r.length;i+=2){const x=X(r[i]/100),y=Y(r[i+1]/100);n[0]=Math.min(n[0],x);n[1]=Math.min(n[1],y);n[2]=Math.max(n[2],x);n[3]=Math.max(n[3],y);s+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
+   hit=n[0]<1000&&n[2]>0&&n[1]<H&&n[3]>0;if(hit)d+=s+'Z'}
+  const taken=at.map(([,v])=>[X(v.at[1])-12,Y(v.at[0])-12,24,24]);
+  const m=sv('svg',{viewBox:`0 0 1000 ${H.toFixed(0)}`,role:'group','aria-label':'Map of the places'},sv('path',{class:'land',d,'fill-rule':'evenodd'}));
+  for(const[place,v]of at){const rows=everyone.flatMap(p=>facts(p).filter(f=>f.place===place).map(f=>({p,f,y:yr(f.date)}))).sort((a,b)=>(a.y||0)-(b.y||0));if(!rows.length)continue;
+   const sure=rows.some(r=>r.f.mark==='d'),x=X(v.at[1]),y=Y(v.at[0]),text=place+(v.region?' (region)':''),big=small()?1.8:1,long=text.length*10*big,gap=v.region?32:22;
+   // The first side of the dot where the name covers nothing.
+   const sides=[[gap,6,'start'],[-gap,6,'end'],[0,-gap,'middle'],[0,gap+14,'middle'],[gap,-gap,'start'],[-gap,gap+14,'end']];
+   const box=([a,b,t])=>[x+a-(t==='end'?long:t==='middle'?long/2:0),y+b-17*big,long,22*big],clash=q=>q[0]<0||q[0]+q[2]>1000||q[1]<0||q[1]+q[3]>H||taken.some(o=>q[0]<o[0]+o[2]&&o[0]<q[0]+q[2]&&q[1]<o[1]+o[3]&&o[1]<q[1]+q[3]);
+   const at1=sides.find(q=>!clash(box(q)))||sides[0];taken.push(box(at1));const[lx,ly,la]=at1;
+   const c=sv('circle',{r:10,fill:v.region?'none':sure?'var(--go)':'var(--card)',stroke:'var(--go)','stroke-width':3,'stroke-dasharray':v.region?'5 6':sure?null:'3 3'});
+   const open=()=>panel(el('h2',{dir:'auto'},place),v.region?el('p',{class:'soft'},'We know the region, not the exact spot.'):null,rows.map(r=>el('div',{class:'fact'},el('button',{on:()=>show(r.p.id)},name(r.p)),el('small',{},`${r.f.type} ${r.f.date||''} · ${MARK[r.f.mark]}`))));
+   const g=sv('g',{class:'spot',tabindex:0,role:'button','aria-label':`${place}, ${rows.length} facts`,transform:`translate(${x.toFixed(1)} ${y.toFixed(1)})`,on:open},c,sv('text',{x:lx,y:ly,'text-anchor':la,style:`font-size:${19*big}px`},text));
+   g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+   m.append(g);spots.push({g,c,rows,region:v.region})}
+  $('#map').append(m);const lost=[...new Set(everyone.flatMap(p=>facts(p).map(f=>f.place)).filter(q=>q&&!(D.places||{})[q]))];
+  if(lost.length)$('#map').append(el('p',{class:'soft'},'Not on the map yet: '+lost.join('; ')))}}
+
+// ---- card
+let from=null;
+const card=$('#card'),shut=()=>{card.classList.add('shut');if(from&&from.isConnected)from.focus()};
+function panel(...kids){if(!card.contains(document.activeElement))from=document.activeElement;card.replaceChildren(el('button',{class:'close',on:shut},'Close'),...kids.flat(9).filter(Boolean));card.classList.remove('shut');card.scrollTop=0;card.focus({preventScroll:true})}
+const chip=id=>el('button',{on:()=>show(id),dir:'auto'},name(P.get(id)));
+const linkOf=(c,p)=>D.links.find(x=>x.child===c&&x.parent===p);
+function join(x){const good=x.grade==='A'||x.grade==='B';return el('div',{class:'join'+(good?'':' no')},el('b',{},x.grade),el('span',{},WORD[x.grade]+((x.kind||'birth')==='birth'?'':`. By ${x.kind==='step'?'step-parent':x.kind}`),D.private&&x.why?el('small',{style:'display:block'},x.why):null))}
+function show(id){const p=P.get(id),d=dv[id],hide=p.living&&!D.private,kids=D.links.filter(x=>x.parent===id).map(x=>x.child),mates=new Set();
+  for(const q of D.people)for(const f of facts(q))if(f.with===id)mates.add(q.id);else if(q.id===id&&f.with)mates.add(f.with);
+  for(const k of kids)for(const x of up(k))if(x.parent!==id)mates.add(x.parent);
+  const chain=[];if(d&&id!==D.subject)for(let i=id;d&&i!=null;i=dv[i].via){chain.push(chip(i));if(dv[i].via)chain.push(join(linkOf(dv[i].via,i)))}
+  const src=f=>{const s=D.private&&D.sources[f.source];if(!s)return f.seen?SEEN[f.seen]:'';return[s.title,SEEN[s.seen],s.held_by&&'held by '+s.held_by].filter(Boolean).join(' · ')};
+  const href=f=>{const l=D.private&&D.sources[f.source]&&D.sources[f.source].link;return/^https?:\/\//.test(l||'')?l:null};
+  const kin=(t,l)=>l.length?[el('h3',{},t),el('div',{class:'kin'},l.map(chip))]:[];
+  panel(el('h2',{dir:'auto'},name(p)),p.names&&p.names.length?el('p',{class:'soft',dir:'auto'},'Also written '+p.names.join(', ')):null,
+    hide?el('p',{class:'soft'},'This person is or may be alive, so nothing about them is shown.'):null,
+    d&&id!==D.subject?[el('p',{class:'verdict'+(d.holds?'':' no')},d.holds?`Proven. Every link from here down to ${name(P.get(D.subject))} has a record.`:`Not proven. The weakest link on the way is ${WORD[d.worst]}.`),
+      d.level&&root!==id&&parents(id).some(Boolean)?el('button',{on:()=>{view('fan');draw(id);if(small())shut()}},'Put in the centre'):null]:!d?el('p',{class:'soft'},'Not a direct ancestor, so not graded here.'):null,
+    hide||!facts(p).length?null:[el('h3',{},'What we know'),facts(p).map(f=>el('div',{class:'fact'},el('span',{dir:'auto'},[f.type[0].toUpperCase()+f.type.slice(1),f.date,f.place].filter(Boolean).join(', ')+(f.with?` with ${name(P.get(f.with))}`:'')),el('small',{},[MARK[f.mark],src(f)].filter(Boolean).join(' · ')),href(f)?el('a',{href:href(f),target:'_blank',rel:'noopener noreferrer'},'Open the source'):null))],
+    chain.length?[el('h3',{},'What this rests on'),el('div',{class:'chain'},chain)]:null,
+    kin('Parents',up(id).map(x=>x.parent)),kin('Partners',[...mates]),kin('Children',kids))}
+function know(id,line){const p=P.get(id),text=`About ${name(p)}${life(p)?` (${life(p)})`:''}${line||', and their parents'}:\nWhat I know: \nHow I know it (I saw it, I was told by, a paper says): `;
+  const box=el('textarea',{'aria-label':'Text to copy'});box.value=text;
+  panel(el('h2',{},'I know something'),el('p',{},'Fill this in, copy it, and send it to whoever sent you this page. Nothing is sent from here.'),box,el('p',{},el('button',{on:e=>{box.select();const done=()=>e.target.textContent='Copied';navigator.clipboard?navigator.clipboard.writeText(box.value).then(done,()=>document.execCommand('copy')&&done()):document.execCommand('copy')&&done()}},'Copy')))}
+
+// ---- the rest
+document.title=D.title;$('h1').textContent=D.title;if(D.private)$('.secret').hidden=false;
+{const n=Object.keys(dv).length-1,ok=Object.values(dv).filter(d=>d.holds).length-1;$('#sum').textContent=`${n} ancestor${n===1?'':'s'} named, ${ok} proven. Tap a person to see what each one rests on.`}
+const VIEWS={fan:'Ancestors',time:'Lifetimes',...(spots.length?{map:'Places'}:{})};
+function view(v){for(const k of['fan','time','map'])$('#'+k).hidden=k!==v;document.querySelectorAll('#views [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const e=$('#'+v);if(!still)e.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'})}
+$('#views').append(...Object.entries(VIEWS).map(([v,t])=>el('button',{'data-v':v,on:()=>view(v)},t)),el('button',{id:'home',hidden:'',on:()=>{view('fan');draw(D.subject)}},'Back to the start'),
+  el('input',{id:'find',list:'all',placeholder:'Find a person','aria-label':'Find a person'}),el('datalist',{id:'all'},everyone.map(p=>el('option',{value:`${name(p)} ${life(p)}`.trim()}))));
+$('#find').addEventListener('change',e=>{const p=everyone.find(p=>`${name(p)} ${life(p)}`.trim()===e.target.value)||everyone.find(p=>e.target.value&&[p.name,...(p.names||[])].some(n=>n.toLowerCase().includes(e.target.value.toLowerCase())));if(p){show(p.id);e.target.value=''}});
+$('#key').append(el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{width:30,height:16,fill:'#17697a'})),'proven'),
+  el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{width:30,height:16,fill:'color-mix(in srgb,#17697a 26%,var(--card))'}),sv('path',{d:'M-2 18L14-2M8 18L24-2M18 18L34-2',stroke:'#17697a','stroke-width':1.5})),'not proven'),
+  el('span',{},sv('svg',{viewBox:'0 0 30 16'},sv('rect',{x:1,y:1,width:28,height:14,fill:'none',stroke:'currentColor','stroke-dasharray':'3 3'})),'nobody named yet'));
+if(D.weak.length)$('#ask').append(el('h2',{},'Can you help?'),el('p',{class:'soft'},'One paper or one answer here settles the most.'),el('div',{class:'ask'},D.weak.slice(0,12).map(w=>el('article',{},
+  el('h3',{dir:'auto'},`Was ${name(P.get(w.child))} the child of ${name(P.get(w.parent))}?`),el('p',{},`So far: ${WORD[w.grade]}.`+(w.rests>1?` ${w.rests} ancestors rest on this.`:'')),w.settles?el('p',{class:'soft'},'Settles it: '+w.settles):null,
+  el('button',{on:()=>know(w.child,`, and whether ${name(P.get(w.parent))} was a parent`)},'I know something')))));
+addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+let wide=small();addEventListener('resize',()=>{if(wide!==small()){wide=small();draw(root)}});
+view('fan');draw(D.subject,true);
+</script>
+</body>
+</html>

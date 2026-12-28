@@ -10,11 +10,15 @@
 What it enforces, whatever the bundled script does by itself:
   - only published APIs are called. For any other page it prints the address, for the owner to open
   - a 403, a 429 or a bot check closes the site for every agent that works in this folder
-  - one honest user agent, and at least a second between requests
+  - a living person's full name is never sent. Living means what tree.json in this folder shows
+  - one honest user agent, https only, and at least a second between requests
+
+If the owner has ruled that a living person may be searched, put --living-ok before SCRIPT.
 
 Closed sites are kept in closed-sites.json in the current folder (or the file named in
 GENEALOGY_CLOSED_SITES). Run it from the folder of the family project. Python 3.10+, no packages.
-Exit codes: 3 = the owner has to open this page, 4 = the site is closed.
+Exit codes: 3 = the owner has to open this page, 4 = the site is closed,
+5 = the search names a living person.
 """
 import builtins
 import datetime as dt
@@ -30,9 +34,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import family
+
 VENDOR = Path(__file__).resolve().parent / "vendor" / "genealogy-agent-skills"
 CATALOG = Path(__file__).resolve().parent / "catalog.json"
-AGENT = "family-lines-skill/1.0"
+AGENT = "family-lines-skill/1.1"
+LIVING_OK = False
 
 # Published APIs: the site, or the maker of the software it runs, documents them for programs.
 # Everything else is a page for people. To add one, read its terms first.
@@ -62,7 +69,7 @@ class Stop(BaseException):
 
 def is_api(url):
     p = urllib.parse.urlsplit(url)
-    return p.scheme in ("http", "https") and f"{p.hostname}{p.path}".startswith(APIS)
+    return p.scheme == "https" and f"{p.hostname}{p.path}".startswith(APIS)
 
 
 def closed_file():
@@ -82,7 +89,24 @@ def save(sites):
     tmp.replace(closed_file())
 
 
-def check(url):
+def names_living(text):
+    """True if the text holds the full name of someone in tree.json who is or may be alive."""
+    path = Path(os.environ.get("GENEALOGY_TREE", "tree.json"))
+    if not path.exists():
+        return False
+    try:
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        alive = family.living(tree)
+        names = {True: [], False: []}
+        for p in tree["people"]:
+            names[p["id"] in alive] += [family.words(n) for n in [p.get("name", ""), *p.get("names", [])]]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(5, f"{path} cannot be read, so nobody can tell who is living. Nothing was sent. Run family.py check.")
+    typed = family.words(text)
+    return any(len(n) > 1 and n <= typed and n not in names[False] for n in names[True])
+
+
+def check(url, data=None):
     """Stop unless this address is a published API on a site that is still open."""
     host = urllib.parse.urlsplit(url).hostname
     if not is_api(url):
@@ -90,6 +114,10 @@ def check(url):
     row = closed().get(host)
     if row and dt.date.today().isoformat() < row.get("until", "9999"):
         raise Stop(4, f"{host} is closed since {row['since']}: {row['why']}. For the owner to open:\n  {url}")
+    sent = url + " " + (data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data or ""))
+    if not LIVING_OK and names_living(urllib.parse.unquote_plus(sent)):
+        raise Stop(5, "This search holds the full name of a person who is or may be living. Nothing was sent.\n"
+                      "With the owner's ruling in docs/method.md, run it again with --living-ok before the script name.")
 
 
 def close(url, error):
@@ -133,7 +161,7 @@ def guard():
         if isinstance(request, str):
             request = urllib.request.Request(request, data)
             data = None
-        check(request.full_url)
+        check(request.full_url, request.data or data)
         request.add_header("User-Agent", AGENT)
         time.sleep(max(0, last[0] + 1 - time.monotonic()))
         last[0] = time.monotonic()
@@ -155,8 +183,11 @@ def show(rows):
 
 
 def main(argv):
+    global LIVING_OK
     for stream in (sys.stdout, sys.stderr):  # a Windows console may not be UTF-8
         stream.reconfigure(encoding="utf-8")
+    if argv[:1] == ["--living-ok"]:
+        LIVING_OK, argv = True, argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0

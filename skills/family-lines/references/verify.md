@@ -2,12 +2,26 @@
 
 An agent asked to find a parent will find one. Verification is a separate job, done with the opposite intent: try to break the link you just made.
 
+## The proof standard, and who does each part
+
+Genealogists use one test, the Genealogical Proof Standard. It has five parts, and a line is proven only when all five are met.
+
+| Part | Here |
+|---|---|
+| 1. Reasonably exhaustive research | The log, the control search, and "When you may call a line proven" below |
+| 2. Complete, accurate citations | A source on every fact and link. `family.py check` refuses one without |
+| 3. Analysis and correlation | The checklist, and "What counts as one source" |
+| 4. Conflicts resolved | `doubts.md`: both versions, which is stronger, and why |
+| 5. A written, reasoned conclusion | `why` on the link. For a C that became B, a paragraph in the log that a stranger could check |
+
+A program can check 2, and part of 1. It cannot check 3 to 5. A clean `check` means the form is right, not that the tree is.
+
 ## The checklist
 
 Run this before a record gives a link A or B.
 
 **Identity**
-- Two details besides the names agree across both records: town, trade, street, age within reason, a witness name, a neighbour, a ship.
+- Two independent details besides the names agree across both records. Two copies of one document are one detail: town, trade, street, age within reason, a witness name, a neighbour, a ship.
 - Namesakes: how many men of that name and era lived in that town? Search the index for the name alone and count. If you cannot say how many there were, the identity is not clear, and the link is C.
 - The record names the parent **as the parent**. A census household that states no relationships names people who lived together, not a family.
 
@@ -142,10 +156,6 @@ Build one table of **every** record bearing that name in that place and era, inc
 Keep a **namesake registry**: who was ruled out, what their own proven identity is, and why they are not ours. A candidate with no registry entry gets re-argued forever.
 
 Every competing hypothesis must name **the test that would tell the versions apart**. A hypothesis with no discriminating test is not research but a preference.
-
-## Two matching points
-
-A match needs at least two independent matching points beyond the name. Two derivatives of one document are one point. Group evidence into independence groups by its origin, and count groups, not records.
 
 ## Closing and reopening
 

@@ -1,7 +1,7 @@
 {
   "name": "family-lines",
   "description": "Research a family tree carefully: interview, search, check every link, keep a log.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "repository": "https://github.com/OrenSegal/genealogy-research-agent-skills",
   "license": "MIT AND Apache-2.0"
 }

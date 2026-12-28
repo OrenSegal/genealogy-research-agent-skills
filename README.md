@@ -29,6 +29,8 @@ It asks which agents you use. Leave out `-g` to install for one project only.
 /plugin install family-lines --marketplace OrenSegal/genealogy-research-agent-skills
 ```
 
+**A personal agent, such as OpenClaw or Hermes:** download the repository, then for OpenClaw run `openclaw skills install ./skills/family-lines`. For Hermes copy that folder to `~/.hermes/skills/`. We took both from their documentation and have not run them. Read [the rules for agents that run alone](skills/family-lines/references/orchestration.md#personal-agents-and-schedules) first.
+
 **Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.
 
 ## Start
@@ -39,20 +41,26 @@ Make a private folder for your family and open your agent there. In the Claude a
 
 > Use the family-lines skill to check my tree and list the weakest links.
 
-For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat.
+For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat. Every link starts as unproven, however sure the file sounds.
 
 ## What you get
+
+**A page the family will open.** One file, works offline, sends nothing. Tap a person to see what they rest on, move the fan up a branch, or press Play to watch the years go by.
+
+![A fan of ancestors. Solid wedges are proven, striped ones are not](examples/page.png)
 
 **An honest count.** From the [example tree](examples/tree.json), an invented family:
 
 ```
-6 people, 5 ancestors of Dana Almasi. Proven: 1. That means every link below them is A or B.
+13 people, 12 ancestors of Dana Almasi. Proven: 6. That means every link below them is A or B.
 
 Weakest links first, by how many people rest on each:
     3  Bf Peter Almasi to Mor Almasi. Settles it: Peter's birth or marriage record
 ```
 
 A and B mean a record names the parent. Bf means only a relative said so. Three people hang on that Bf, so Peter's record is the next one to look for.
+
+**The next thing to do.** One command ranks the gaps by how much of the tree rests on each, says which records are still missing, and shows what was already searched. An agent does not have to read the whole log, or repeat a search.
 
 **A log that doubts empty searches.** "Not found" counts only if the same kind of search did find someone known to be there. [Notes on common sites](skills/family-lines/references/site-notes.md) say where a search quietly fails.
 
@@ -77,14 +85,14 @@ We gave Claude Sonnet the same tasks with and without the skill, and scored each
 | Make a page for a family reunion, 3 runs each | 7 of 8 every time | 8 of 8 every time |
 | Two shorter tests, on the first version of the skill | full marks | full marks |
 
-In the reunion test, every run without the skill named living relatives on a public page. No run with it did. The shorter two were too easy to show a difference. We wrote these small tests ourselves and ran them on one model. Nobody has measured months of real research. The tests are in [tests](tests).
+In the reunion test, every run without the skill named living relatives on a public page. No run with it did. The shorter two were too easy to show a difference. We wrote these small tests ourselves and ran them on one model. Nobody has measured months of real research, and these tests are older than the page, the import and the ranking of gaps. The tests are in [tests](tests).
 
 ## Privacy
 
-Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive.
+Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive. The lookup refuses to send the full name of anyone in your tree who may be alive. A shared page hides living people, but it still names their parents, so think before it goes beyond the family.
 
 ## Credit
 
-The lookup scripts are by [Jacob Cuthbertson](https://github.com/ItIsCuthNotCup/genealogy-agent-skills), under the Apache 2.0 licence, unchanged. Ideas came from eleven public genealogy projects, listed in [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). Everything else is under the MIT licence.
+The map outline is from Natural Earth. The lookup scripts are by [Jacob Cuthbertson](https://github.com/ItIsCuthNotCup/genealogy-agent-skills), under the Apache 2.0 licence, unchanged. Ideas came from twelve public genealogy projects, listed in [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). Everything else is under the MIT licence.
 
 To change something here, read [AGENTS.md](AGENTS.md).

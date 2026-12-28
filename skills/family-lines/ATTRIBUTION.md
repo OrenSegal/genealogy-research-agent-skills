@@ -6,7 +6,9 @@ The text of this skill is in our own words, from our own project's method and lo
 
 `scripts/vendor/genealogy-agent-skills/` holds 59 scripts by **Jacob Cuthbertson** ([ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills)), copyright 2026, Apache License 2.0, unchanged, with his `LICENSE` and `NOTICE`. That folder's parent has a README with the version and the two scripts left out. The list in `scripts/catalog.json` takes its descriptions from them.
 
-`scripts/family.py` and `scripts/lookup.py` are ours, MIT.
+`scripts/family.py`, `scripts/gedcom.py`, `scripts/lookup.py` and `scripts/page.html` are ours, MIT.
+
+`scripts/land.json` is a simplified outline from [Natural Earth](https://www.naturalearthdata.com/), which is in the public domain.
 
 ## Ideas
 
@@ -22,6 +24,7 @@ The text of this skill is in our own words, from our own project's method and lo
 | [mattprusak/autoresearch-genealogy](https://github.com/mattprusak/autoresearch-genealogy) | Matt Prusak | MIT | Yes, with the notice |
 | [kravtsovd/agentic-genealogy](https://github.com/kravtsovd/agentic-genealogy) | Daniel Kravtsov and contributors | MIT | Yes, with the notice |
 | [starl3xx/ethical-genealogy-agent-kit](https://github.com/starl3xx/ethical-genealogy-agent-kit) | starl3xx | MIT | Yes, with the notice |
+| [barkleesanders/autoresearch-genealogy](https://github.com/barkleesanders/autoresearch-genealogy) | barkleesanders | MIT | Yes, with the notice |
 | [steveruizok gist](https://gist.github.com/steveruizok/9741dbc3726334adbc037f7316aa1914) | Steve Ruiz | **None shown** | **No.** Ideas in our own words, with a link |
 
 Nacho Iacovino's published account of growing a family tree is the source of the 76-of-305 figure and of three rules: the shared log, one agent per site, and never rejecting on a date alone. It also led us to an article by Denyse Allen on not trusting a tree an agent built, which prompted the audit section. We have not read that article itself.
@@ -33,6 +36,8 @@ Licences and copyright names were read from each repository through the GitHub A
 We went back to `kravtsovd/agentic-genealogy` the same day and read its English method chapters except the one on genetics, its formats, and most of its tree checker. From it come: logging how much of a results list was read, the **asked** status, what to demand from a paid searcher, and telling a confirmation from a discovery. We have not run its tree checker.
 
 On 28 December 2026 we read the coordinator script, the archive playbook and part of the workflow guide of `starl3xx/ethical-genealogy-agent-kit`. From it come: one shared stop for a site that refuses, refusing to log a zero with no control search, and the notes marked **kit** in `references/site-notes.md`. We copied none of its code. We ran its own offline tests, which passed, and did not use its tools on a live site.
+
+The same day a web tool read the front pages of four more projects for us. One idea came from them: testing a privacy check with a planted name, from `barkleesanders/autoresearch-genealogy`. The five parts of the Genealogical Proof Standard are the Board for Certification of Genealogists' own. We took them from secondary sources, not from the Board's page.
 
 ## Rules we deliberately did not take
 

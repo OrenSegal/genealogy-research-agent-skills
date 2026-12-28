@@ -43,7 +43,7 @@ For a long browse, log the range covered and the range left: "images 1 to 120 of
 
 ## Entry shape
 
-`scripts/family.py log` writes the frame of an entry and its number. Add the quote and the reasoning under it.
+`scripts/family.py log` writes the frame of an entry and its number. Give `--for` the id of the person whose parents you were after, so that `next` can show it. Add the quote and the reasoning under it.
 
 ```
 ### 12. FamilySearch, civil births of the county, 28 Dec 2026
@@ -61,10 +61,6 @@ Grade effect: Margit to Mór stays C. The marriage record would make it B.
 ## Rejected matches
 
 Keep a list of every candidate you looked at and rejected, with the reason: a stone number, a row id, the father's name that did not match. Without it, the same candidate is re-found and re-argued every few weeks, and eventually someone accepts it.
-
-## A tree file as well as a log
-
-Keep the tree itself in one machine-readable file (JSON or GEDCOM) with, per person, the fact marks and a source id per fact, so the page and the exports are generated from it rather than hand-maintained. Keep two exports when any living person is in it: a private one and a shareable one with living people's names and dates removed. `scripts/family.py share` makes the second one.
 
 ## One set of status words
 
@@ -140,9 +136,13 @@ People hold their own facts. Links are separate, because the grade, the reason a
 
 - `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
 - A source has a `link`, or `held_by` with who has the paper.
-- `status`: `dead`, `living` or `unknown`. Unknown is treated as living.
-- `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884` are understood. Other words are kept and shown as written.
+- `status`: `dead`, `living` or `unknown`. Unknown is treated as living, unless a death, a birth or a child's birth shows otherwise. A guess never does.
+- `date` stays as the record gives it. `1884-05-03`, `1884`, `about 1884`, `before 1884` and `between 1880 and 1884` are understood. Other words are kept and shown as written.
 - `settles` is the one record that would decide a Bf, C or D link.
+- `private`: `true` keeps a person off every shared copy, even if they died. The import sets it where the GEDCOM file says so.
+- `names`: every other form that appears in a real record. The checker uses them to keep living people out of the shared copy.
+- A `marriage` fact goes on one of the two people, with the other's id in `with`.
+- `places`, beside `people`, puts places on the map: `{"Miskolc": {"at": [48.1, 20.78]}, "Bodrogfalva": {"at": [48.2, 21.4], "region": true}}`. Latitude first. `region` means the exact spot is not known.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
 
@@ -154,7 +154,7 @@ A complete invented example is in the [skill's repository](https://github.com/Or
 python3 <skill folder>/scripts/family.py init .
 ```
 
-It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. Without Python, make these by hand:
+It makes `tree.json`, the files above, and an `AGENTS.md` with the rules any agent must follow in that folder. It keeps any file that exists. Then put the interview into the log as entry 1. Without Python, make these by hand:
 
 `docs/links.md`
 

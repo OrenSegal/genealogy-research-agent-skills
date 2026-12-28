@@ -4,13 +4,25 @@ A tree is other people's lives. The owner can decide what to publish about thems
 
 ## Who counts as living
 
-Anyone born within about the last 110 years with no death record is **possibly living** until shown otherwise. Treat them as living.
+Anyone born within about the last 110 years with no death record is **possibly living** until shown otherwise. Treat them as living. `family.py` works this out for every person, and a guess never makes anyone dead.
 
 ## The default
 
 - No living person's name, date, place, document number, address or contact detail in anything published, shared, exported, posted or sent.
 - Generate a shareable export with living people reduced to a position in the tree, and a private export for the owner. Run a check over the built files (the page, the GEDCOM, the JSON) that **fails the build** if a living person's details are in the shareable one.
 - A ruling from the owner can relax this for a specific, named purpose, for example, typing a living relative's name into a record index when the record needs it. Write the ruling with its date and keep it narrow. A relaxation for searching is not a relaxation for publishing.
+
+## What the scripts stop, and what they cannot
+
+| Stopped | Not stopped |
+|---|---|
+| `share` and `page` copy approved fields only, give everyone a new id, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names` |
+| `lookup.py` does not send a living person's full name | What you type into a browser or another tool |
+| The page loads nothing and sends nothing | What the reader does with the file |
+
+**A blanked person can still be found.** "Living", child of two named parents who died in a small town, is one person. And a shared tree shows the mother's maiden name, which some banks still use as a security question. Before a page goes beyond close family, ask the owner whether the parents of living people should be left out too.
+
+**Test the net before you trust it.** Put a made-up living name into a copy of the tree, in a place field, and see that the export stops.
 
 ## Where leaks actually happen
 

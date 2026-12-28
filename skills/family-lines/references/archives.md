@@ -111,4 +111,19 @@ Neither word says whether records are free. Many of these sites need an account 
 | https://trove.nla.gov.au/ | Australian newspapers | owner |
 | https://paperspast.natlib.govt.nz/ | New Zealand newspapers | opens |
 
-**Thin here:** Africa, the Arab world, Iran, Turkey, South and East Asia, Latin America and the Caribbean. For those, use the FamilySearch wiki and the region skills listed in `sources.md`.
+## Leads for the rest of the world
+
+From a web search on 28 December 2026. **We did not open these sites.** Treat each line as grade D until you have seen the page yourself.
+
+| Place | Start with | Know before you search |
+|---|---|---|
+| Algeria, former French | ANOM, the French overseas archives: civil acts, searchable by surname for 1830 to 1904 | Users reported the database down in late 2026. Some acts stayed in Algeria. Under 100 years old: the central civil office in Nantes |
+| Turkey, Ottoman lands | The family tree service on e-Devlet, for Turkish citizens. Ottoman population registers in the state archives, by district | An Ottoman population certificate gives the birthplace and the father's name. FamilySearch has the registers for Palestine, 1876 to 1917 |
+| South Africa | NAAIRS, the index of the national archives, then the estate file on FamilySearch | Ask for the **death notice** in the file: it normally names the parents and children. Cape files from 1974 are not in NAAIRS |
+| Jamaica | FamilySearch: church books 1664 to 1880, then civil registration from about 1878 | Many images after 1895 (births) and 1920 (marriages) were reported withdrawn in December 2025 |
+| Former British colonies | Slave registers, 1813 to 1834, free on Ancestry with an account | Search the owner's name too. The enslaved often have only a first name |
+| China | Clan genealogies (jiapu): the Shanghai Library, https://jiapu.library.sh.cn/ , and FamilySearch, more than 65,000 books | The names inside are not indexed on FamilySearch. You need the clan's village, in characters |
+| Mexico | Civil registration by state on FamilySearch, then the national archive (AGN) | The AGN catalogue finds files, not every name |
+| North India, Hindu families | The registers of the pandits at Haridwar and other places of pilgrimage | Not online for the public. A relative goes or phones, with the caste name and the ancestral village |
+
+**Still missing:** most of Africa, Iran, Egypt, Lebanon, Japan, Korea, the Philippines, and South America. For those, use the FamilySearch wiki, `lookup.py find <place>`, and the region skills listed in `sources.md`.
