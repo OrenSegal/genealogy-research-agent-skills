@@ -77,6 +77,8 @@ Neither word says whether records are free. Many of these sites need an account 
 | https://ebadatelna.soapraha.cz/ | Central Bohemia registers | opens |
 | https://www.actapublica.eu/ | Moravia registers | owner |
 | https://pamyat-naroda.ru/ | Soviet soldiers of the Second World War | owner |
+| https://1418museum.ru/ | Soviet soldiers of the Second World War | opens |
+| https://ya.ru/archive | Russian archive files with machine-read text. In Russian | owner |
 
 ## Jewish families
 

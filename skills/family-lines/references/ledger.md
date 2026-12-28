@@ -26,7 +26,7 @@ Small project: the same content in fewer files is fine. What is not optional is 
 
 ## The three columns people skip
 
-**"Not a real negative."** A zero result has three causes: the record is not there, the record is there but the index does not cover it, or your query was wrong. Write which one you believe and why. Mark a zero that cannot be trusted as *partial*, and write what would make it a real negative (sign in, read the images, test with a known hit). A site that is known to hide known graves can never return a trustworthy zero.
+**"Not a real negative."** A zero result has four causes: the record is not there, the record is there but the index does not cover it, your query was wrong, or this kind of record would never have named the person. A land tax roll lists the taxpayer, so its silence about his wife says nothing. Write which one you believe and why. Mark a zero that cannot be trusted as *partial*, and write what would make it a real negative (sign in, read the images, test with a known hit). A site that is known to hide known graves can never return a trustworthy zero.
 
 **"How to search it well."** Per site, the behaviour that cost you an hour: filters that are silently ignored, a two-word query that returns a false zero, a wildcard form that works, a URL shape that beats the search box, a wait time under which the site returns an empty page, an error code that means "it did not run" rather than "nothing found". This column is the single most valuable thing in the ledger.
 
@@ -35,6 +35,8 @@ Small project: the same content in fewer files is fine. What is not optional is 
 ## One line per page opened
 
 A downloaded register that nobody read is not a searched register. **Every page you open gets a line, including the pages that say nothing**: film or book id, the page or image range, what was on it, and what you were looking for. Thirty lists downloaded and left unread look identical in a repository to thirty lists that were read.
+
+A results list is a set of pages too. Log how much of it you read: "first page, 20 of 134" is *partial*. Check that page two really shows different rows, because some sites ignore the page setting in the address and serve page one again.
 
 For a long browse, log the range covered and the range left: "images 1 to 120 of the first parish read, 121 to 300 of the second not". The next session continues instead of starting over.
 
@@ -63,7 +65,7 @@ Keep the tree itself in one machine-readable file (JSON or GEDCOM) with, per per
 
 ## One set of status words
 
-The same five words everywhere, in the matrix cell, the log entry and the coverage row:
+The same six words everywhere, in the matrix cell, the log entry and the coverage row:
 
 | | Means |
 |---|---|
@@ -72,6 +74,7 @@ The same five words everywhere, in the matrix cell, the log entry and the covera
 | **partial** | Some of it was read, or the zero cannot be trusted. Say which, and what would make it *read*. |
 | **blocked** | The site, the account or the paywall refused. Not the same as "not found". |
 | **not searched** | Never opened. Includes "the set exists but is not filmed". |
+| **asked** | A letter, request or paid order is out. It is waiting, not missing: do not order or search the same thing again. Add who, when and what was asked. |
 
 Where a set is read and genuinely does not cover those years, write **gap confirmed** beside *read*: it closes the question permanently rather than inviting a repeat.
 
@@ -99,7 +102,7 @@ The biography of a person states the findings. The grades, the rejected candidat
 
 ## The coverage row
 
-Negative coverage is a record in its own right, with its own id. Per row: repository, place, series, years, the names checked, the **positive control query and its result**, the scope, the date, and one of the five status words above. A negative with no positive control recorded is not a negative.
+Negative coverage is a record in its own right, with its own id. Per row: repository, place, series, years, the names checked, the **positive control query and its result**, the scope, the date, and one of the six status words above. A negative with no positive control recorded is not a negative.
 
 Keep **not searched (blocked)** apart from **not found**. They lead to completely different next actions.
 
@@ -162,7 +165,7 @@ Create these before the first search, each with its header row, then put the int
 | Place | Site A | Site B | Site C |
 |---|---|---|---|
 ```
-One status word per cell, from the five above.
+One status word per cell, from the six above.
 
 `docs/lanes.md`
 

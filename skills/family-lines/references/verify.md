@@ -154,6 +154,7 @@ A line that cannot move gets **shelved**, not closed, with the reason (nothing s
 
 Watch for these in your own reports and in other sessions':
 
+- **Confirmation reported as discovery**: a second record for a family you already had, announced as a new find. Ask of every find what it adds that you did not know.
 - **Activity reported as a result**: "searched extensively" with no coverage and no finding.
 - **Unstated coverage**: "nothing found" without saying what was actually read.
 - **Stale overwrite**: a data file rewritten from a copy loaded before someone else's change.
