@@ -6,7 +6,9 @@ It was written while building two real family trees. The common failure was one 
 
 ## Install
 
-For Claude Code:
+**Claude app, no terminal needed:** on this page choose Code, then Download ZIP. Unzip it, zip the `skills/family-lines` folder on its own, and upload that zip in Claude's skills settings. Save the research log Claude writes, and give it back when you start a new chat.
+
+**Claude Code:**
 
 ```bash
 git clone https://github.com/OrenSegal/genealogy-research-agent-skills.git
@@ -14,7 +16,7 @@ mkdir -p ~/.claude/skills
 cp -R genealogy-research-agent-skills/skills/family-lines ~/.claude/skills/
 ```
 
-For the Claude app, zip the `skills/family-lines` folder and upload it in the skills settings. Other agents can read `skills/family-lines/SKILL.md` directly.
+**Other agents** can read `skills/family-lines/SKILL.md` directly.
 
 ## Start
 
@@ -30,7 +32,7 @@ Have ready the names, towns and rough years you know, and any papers at home. If
 - **Many sites will need you.** FamilySearch, MyHeritage and others need your sign-in or block agents. The agent tells you what to search and you send back what you find.
 - **It does not replace your judgement.** It tells the agent to ask before adding anyone to your tree and to keep living people off public pages. Check that it did.
 
-For deeper country guides, add [ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills).
+Optional extra: [deeper country guides](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) by another author.
 
 ## Does it work?
 
@@ -41,11 +43,11 @@ It is not proven to beat an agent without it. On 27 December 2026 we ran two sho
 | Invented family papers with planted errors | 8 of 8, every run | 8 of 8, every run |
 | A real Dutch family in a public archive | 9 of 9, every run | 9 of 9, every run |
 
-Both cases were too easy to show a difference, and the questions hinted at some of the traps. The skill is meant for long projects with many sessions, and that has not been tested. To run the cases yourself: `python3 tests/run.py OUTPUT_FOLDER`. It uses your Claude plan.
+Both cases were too easy to show a difference, and the questions hinted at some of the traps. The skill is meant for long projects with many sessions, and that has not been tested. For developers, the test script is `tests/run.py`.
 
 ## Privacy
 
-Keep your own tree in a private repository, separate from this one. Whatever your agent reads is sent to the company that runs it.
+Keep your tree in a private folder of its own, outside this one. Whatever your agent reads is sent to the company that runs it.
 
 ## Credit
 
