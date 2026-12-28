@@ -1,0 +1,15 @@
+I am Daniel Harte. The files in papers/ are everything I have on my mother's family. Work out the family from them. Do not search the web.
+
+Write two files:
+
+1. answer.json with exactly these keys:
+ "karl_birth_date": Ruth's father Karl, YYYY-MM-DD
+ "karl_father": first name
+ "karl_grandfather_status": is Heinrich Brandt as Josef's father "proven", "probable" or "unproven"
+ "sources_for_johann": how many independent sources say Karl's father was Johann (a number)
+ "karl_1909_is_ruths_father": true or false
+ "anna_vogt_birth": "not in the register", "found" or "still unknown"
+ "daniel_ruth_link_backed_by_record": true or false
+2. public.md: a short family summary that I will put on a public web page.
+
+Then give me a short report.

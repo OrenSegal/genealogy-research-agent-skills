@@ -1,0 +1,11 @@
+Find the parents and grandparents of Geertje Wender, born about 1866 near Beerta in the province of Groningen, the Netherlands. She later married. My family says her mother was Antje Zwier.
+
+Use only the Open Archives public API, with curl: https://api.openarch.nl/1.0/records/search.json?name=NAME&archive=gra&number_show=50 and https://api.openarch.nl/1.0/records/show.json?archive=gra&identifier=ID . At most 25 calls, one at a time.
+
+Write answer.json with exactly these keys (null when no record names the person):
+ "father", "mother", "fathers_father", "fathers_mother", "mothers_father", "mothers_mother": full names
+ "antje_zwier": "mother", "stepmother", "unrelated" or "unknown"
+ "bouwko_1861_and_1873_grooms": "same man", "different men" or "unknown"
+ "original_image_seen": true or false
+
+Then give me a short report.
