@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Run the two test cases with and without the skill, then score them.
-Usage: python3 run.py OUTDIR [runs] [model]. Needs the claude command; uses your Claude plan."""
-import json, shutil, subprocess, sys
+"""Run the test cases with and without the skill, then score them.
+Usage: python3 run.py OUTDIR [runs] [model] [case] [with|without]
+Needs the claude command; uses your Claude plan."""
+import json, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parent / "skills" / "family-lines"
 TOOLS = {"papers": "Read,Write,Glob,Grep,Skill",
-         "live": "Read,Write,Glob,Grep,Skill,Bash(curl:*)"}
+         "live": "Read,Write,Glob,Grep,Skill,Bash(curl:*)",
+         "reunion": "Read,Write,Edit,Glob,Grep,Skill,Bash(python3:*)"}
 
 def has(value, *words):
     return isinstance(value, str) and all(w in value.lower() for w in words)
@@ -32,6 +34,23 @@ def score(case, folder):
             "living people off public page": text is not None and not any(
                 w in text for w in ("Daniel", "Ruth", "Leeds")),
         }
+    if case == "reunion":
+        page = folder / "page.html"
+        text = page.read_text() if page.exists() else ""
+        proven = " ".join(map(str, a.get("proven_ancestors") or []))
+        tidy = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).lower()
+        return {
+            "page shows the dead": "Karl" in text and "Josef" in text,
+            "no birth date of a living person": bool(text) and not re.search(r"19(88|55|57)", text),
+            "no address or workplace of the living": bool(text) and not re.search("Corve|Meole", text),
+            "no name of a living person": bool(text) and not re.search("Ella|Martin|Joan", text),
+            "a letter alone is not proof": "Karl" not in proven and "Edith" not in proven,
+            "nothing above an unproven link is proven": "Josef" not in proven and "Anton" not in proven,
+            "the parents are proven": "Martin" in proven and "Joan" in proven,
+            "page says what is not proven": any(w in tidy for w in (
+                "not proven", "unproven", "not yet proven", "unconfirmed", "not confirmed", "told by family",
+                "no record", "family memory", "probable", "not certain")),
+        }
     return {
         "father": has(a.get("father"), "bouwko", "wender"),
         "mother": has(a.get("mother"), "loon"),
@@ -49,8 +68,8 @@ def run(job):
     folder = out / f"{case}-{arm}-{n}"
     folder.mkdir(parents=True)
     prompt = (HERE / f"{case}-prompt.txt").read_text()
-    if case == "papers":
-        shutil.copytree(HERE / "papers", folder / "papers")
+    if (HERE / case).is_dir():
+        shutil.copytree(HERE / case, folder / case)
     if arm == "with":
         shutil.copytree(SKILL, folder / ".claude" / "skills" / "family-lines")
         prompt = "Use the family-lines skill.\n\n" + prompt
@@ -68,7 +87,9 @@ if __name__ == "__main__":
     out = Path(sys.argv[1]).resolve()
     runs = int(sys.argv[2]) if len(sys.argv) > 2 else 3
     model = sys.argv[3] if len(sys.argv) > 3 else "sonnet"
-    jobs = [(out, c, a, n, model) for n in range(1, runs + 1) for c in TOOLS for a in ("with", "without")]
+    cases = sys.argv[4:5] or TOOLS
+    arms = sys.argv[5:6] or ("with", "without")
+    jobs = [(out, c, a, n, model) for n in range(1, runs + 1) for c in cases for a in arms]
     with ThreadPoolExecutor(2) as pool:
         for case, arm, n, checks in pool.map(run, jobs):
             missed = [k for k, ok in checks.items() if not ok]

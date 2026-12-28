@@ -1,54 +1,90 @@
 # Genealogy research skill
 
-A skill that teaches an AI agent to research a family tree carefully: interview the family, search the records, check every parent and child link, and keep a log so no search is done twice.
+Teaches an AI agent to research a family tree without fooling you or itself.
 
-It was written while building two real family trees. The common failure was one weak link near the bottom that everything else rested on. So every link gets a grade, and a relative's memory never counts as proof until a record backs it.
+An agent asked for your great-grandfather will find one. Often he is another man with the same name, and everything above him belongs to another family. This skill makes the agent check every parent and child link, say how sure it is, and write down every search so none is done twice. It comes from building two real family trees.
+
+It is written in the open skill format that Claude, Codex, Cursor, Gemini CLI, Copilot, OpenCode and others read. So far we have only tested research with it in Claude.
 
 ## Install
 
-**Claude app, no terminal needed:** on this page choose Code, then Download ZIP. Unzip it, zip the `skills/family-lines` folder on its own, and upload that zip in Claude's skills settings. Save the research log Claude writes, and give it back when you start a new chat.
+**In the Claude app, no terminal:**
 
-**Claude Code:**
+1. On this page choose Code, then Download ZIP, and unzip it.
+2. Inside, open `skills` and zip the `family-lines` folder on its own.
+3. In Claude open [Customize, Skills](https://claude.ai/customize/skills/yours), choose Add, then Upload skill, and pick that zip. Code execution has to be on in the settings.
+4. Save the files Claude makes, and give them back when you start a new chat.
+
+**In a terminal**, for any of those agents (needs [Node.js](https://nodejs.org)):
 
 ```bash
-git clone https://github.com/OrenSegal/genealogy-research-agent-skills.git
-mkdir -p ~/.claude/skills
-cp -R genealogy-research-agent-skills/skills/family-lines ~/.claude/skills/
+npx skills add OrenSegal/genealogy-research-agent-skills -g
 ```
 
-**Other agents** can read `skills/family-lines/SKILL.md` directly.
+It asks which agents you use. Leave out `-g` to install for one project only.
+
+**In Claude Code** you can also type:
+
+```
+/plugin install family-lines --marketplace OrenSegal/genealogy-research-agent-skills
+```
+
+**Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.
 
 ## Start
 
+Make a private folder for your family and open your agent there. In the Claude app, start a new chat instead. Then say one of these:
+
 > Use the family-lines skill and interview me to start my family tree.
 
-Have ready the names, towns and rough years you know, and any papers at home. If you already have a tree:
+> Use the family-lines skill to check my tree and list the weakest links.
 
-> Use the family-lines skill to audit my tree and list the weakest links.
+For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat.
+
+## What you get
+
+**An honest count.** From the [example tree](examples/tree.json), an invented family:
+
+```
+6 people, 5 ancestors of Dana Almasi. Proven: 1. That means every link below them is A or B.
+
+Weakest links first, by how many people rest on each:
+    3  Bf Peter Almasi to Mor Almasi. Settles it: Peter's birth or marriage record
+```
+
+A and B mean a record names the parent. Bf means only a relative said so. Three people hang on that Bf, so Peter's record is the next one to look for.
+
+**A log that doubts empty searches.** "Not found" counts only if the same kind of search did find someone known to be there. [Notes on common sites](skills/family-lines/references/site-notes.md) say where a search quietly fails.
+
+**A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text.
+
+**Lookups the agent runs for you.** Name spellings, old calendars, handwriting terms, which records exist where, and searches of public archives. These and the checks need Python 3.10 or newer on your computer, and the archive searches need web access. We have not tried them inside the Claude app.
 
 ## What it does not do
 
-- **It does not connect to any archive.** It tells the agent where and how to look. [The archive list](skills/family-lines/references/archives.md) covers the main sites by country and is thin outside Europe, North America and Israel.
-- **Many sites will need you.** FamilySearch, MyHeritage and others need your sign-in or block agents. The agent tells you what to search and you send back what you find.
-- **It does not replace your judgement.** It tells the agent to ask before adding anyone to your tree and to keep living people off public pages. Check that it did.
+- **It does not search the big sites by itself.** FamilySearch, Ancestry and MyHeritage need your sign-in and limit automatic searches. The agent gives you the exact search, and you send back what you find.
+- **It does not sneak past a site that says no.** A site that refuses is closed for every agent on your project, and you get the address to open yourself.
+- **It does not replace your judgement.** It is told to ask before it adds anyone to your tree. Check that it did.
 
-Optional extra: [deeper country guides](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) by another author.
+## Does it help?
 
-## Does it work?
+In one test, yes. In two others it made no difference.
 
-It is not proven to beat an agent without it. On 27 December 2026 we ran two short cases three times each, with and without the skill, on Claude Sonnet:
+We gave Claude Sonnet the same tasks with and without the skill, and scored each answer against a fixed list:
 
-| Case | With the skill | Without it |
+| Test | Without | With |
 |---|---|---|
-| Invented family papers with planted errors | 8 of 8, every run | 8 of 8, every run |
-| A real Dutch family in a public archive | 9 of 9, every run | 9 of 9, every run |
+| Make a page for a family reunion, 3 runs each | 7 of 8 every time | 8 of 8 every time |
+| Two shorter tests, on the first version of the skill | full marks | full marks |
 
-Both cases were too easy to show a difference, and the questions hinted at some of the traps. The skill is meant for long projects with many sessions, and that has not been tested. For developers, the test script is `tests/run.py`.
+In the reunion test, every run without the skill named living relatives on a public page. No run with it did. The shorter two were too easy to show a difference. We wrote these small tests ourselves and ran them on one model. Nobody has measured months of real research. The tests are in [tests](tests).
 
 ## Privacy
 
-Keep your tree in a private folder of its own, outside this one. Whatever your agent reads is sent to the company that runs it.
+Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive.
 
 ## Credit
 
-Built on ideas from ten public genealogy projects. See [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). MIT licence.
+The lookup scripts are by [Jacob Cuthbertson](https://github.com/ItIsCuthNotCup/genealogy-agent-skills), under the Apache 2.0 licence, unchanged. Ideas came from eleven public genealogy projects, listed in [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). Everything else is under the MIT licence.
+
+To change something here, read [AGENTS.md](AGENTS.md).

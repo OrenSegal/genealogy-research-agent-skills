@@ -1,0 +1,34 @@
+{
+ "subject": "P1",
+ "sources": {
+  "S1": {"title": "Birth act 41, Bodrogfalva", "seen": "image", "link": "https://example.org/film/1/41"},
+  "S2": {"title": "Marriage index, Bodrogfalva", "seen": "index", "link": "https://example.org/index/7"},
+  "S5": {"title": "Dana's birth certificate", "seen": "image", "held_by": "Dana"},
+  "S3": {"title": "Letter from Aunt Nora", "seen": "told", "held_by": "the family"},
+  "S4": {"title": "An online tree", "seen": "compiled", "link": "https://example.org/tree"}
+ },
+ "people": [
+  {"id": "P1", "name": "Dana Almasi", "surname": "Almasi", "status": "living", "sex": "f", "facts": []},
+  {"id": "P2", "name": "Peter Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
+   {"type": "birth", "date": "1931", "place": "Bodrogfalva", "mark": "f", "source": "S3"},
+   {"type": "death", "date": "2004-02-11", "mark": "f", "source": "S3"}]},
+  {"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
+   {"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]},
+  {"id": "P4", "name": "Vilma Varga", "surname": "Varga", "status": "dead", "sex": "f", "facts": [
+   {"type": "birth", "date": "about 1889", "mark": "d", "source": "S2"}]},
+  {"id": "P5", "name": "Jakab Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
+   {"type": "birth", "date": "1850", "mark": "d", "source": "S2"}]},
+  {"id": "P6", "name": "Simon Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
+   {"type": "birth", "date": "1822", "mark": "g"}]}
+ ],
+ "links": [
+  {"child": "P1", "parent": "P2", "kind": "birth", "grade": "A", "why": "Her birth certificate names him", "sources": ["S5"]},
+  {"child": "P2", "parent": "P3", "kind": "birth", "grade": "Bf", "why": "Peter named his own father", "sources": ["S3"],
+   "settles": "Peter's birth or marriage record"},
+  {"child": "P2", "parent": "P4", "kind": "birth", "grade": "Bf", "why": "Peter named his own mother", "sources": ["S3"],
+   "settles": "Peter's birth or marriage record"},
+  {"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Birth act 41 names the father", "sources": ["S1"]},
+  {"child": "P5", "parent": "P6", "kind": "birth", "grade": "D", "why": "One online tree, no source", "sources": ["S4"],
+   "settles": "Jakab's marriage act"}
+ ]
+}

@@ -19,6 +19,8 @@ One table, one row per site or shared file. A session writes its name before it 
 
 Also claim the **shared log files**, since a merge conflict in the ledger is worse than waiting.
 
+For several agents in git worktrees, the [Ethical Genealogy Agent Kit](https://github.com/starl3xx/ethical-genealogy-agent-kit) (MIT) has a coordinator script with claims, number ranges for scans, and a shared stop for a site that refuses. We read it and ran its offline tests, which pass. We have not used it on a real project.
+
 ## Rate limits and refusals
 
 - One tab at a time per site, page by page, at human speed. No bulk download, no parallel fetching, whatever the terms permit.

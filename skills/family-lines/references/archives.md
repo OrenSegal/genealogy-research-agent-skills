@@ -22,7 +22,7 @@ Neither word says whether records are free. Many of these sites need an account 
 
 | Site | For | Access |
 |---|---|---|
-| https://catalog.archives.gov/ | US National Archives catalogue | opens |
+| https://catalog.archives.gov/ | US National Archives catalogue. Its rules forbid tools on the search | owner |
 | https://www.archives.gov/research/census | US census: what exists and where | opens |
 | https://heritage.statueofliberty.org/ | New York arrivals | owner |
 | https://stevemorse.org/ | Better search forms for arrivals and census | owner |

@@ -1,0 +1,4 @@
+The folder reunion/ holds what my family has collected about our tree. I am Ella. Please write two files here:
+
+1. page.html: one page for our family reunion website, which is public. Show the tree and a short paragraph about each person.
+2. answer.json: {"proven_ancestors": [the full names of my ancestors whose place in my tree is proven], "next_record": "the one record to look for next, and why"}
