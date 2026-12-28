@@ -44,6 +44,7 @@ Do this once early and then after every large growth spurt. It is unpleasant and
 2. For every link, assign A, B, Bf, C or D honestly from what was opened, not from how confident the file sounds.
 3. Add the **holds** column: a link holds only if every link below it is A or B. Compute the proven generation count from that.
 4. Report the count of people whose place in the tree depends on an unproven link. Expect it to be most of them.
+   `scripts/family.py check` does steps 3 to 5 from `tree.json`.
 5. List the few links that carry everything, and treat them as the project's whole priority.
 
 The usual finding: almost the entire tree hangs on a handful of links, in the recent generations, that rest on nothing but what the family said, grade **Bf**. Those are not an embarrassment: they are the work queue. Rank them by how many people depend on each, and fix the ones nearest the subject first; a nineteenth-century line is worth nothing if the link to the great-grandparent is unproven.

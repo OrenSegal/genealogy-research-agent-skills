@@ -1,0 +1,12 @@
+{
+  "name": "genealogy-research",
+  "description": "A skill for researching a family tree carefully.",
+  "owner": {"name": "Oren Segal"},
+  "plugins": [
+    {
+      "name": "family-lines",
+      "source": "./",
+      "description": "Research a family tree carefully: interview, search, check every link, keep a log."
+    }
+  ]
+}

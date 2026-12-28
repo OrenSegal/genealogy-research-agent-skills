@@ -12,7 +12,8 @@ The ledger is the project. The tree is an output of it. An agent that finds a re
 | `docs/sources.md` | **Index.** One row per site: what it has, access, how to search it well, which log entries used it. One row per person: what is documented, what is missing, what was really searched, and what is worth repeating and how | Every round |
 | `docs/results.md` | The full log: one numbered entry per search session, with exact queries, links, quotes, translations, what fits and what does not | Every round, append only |
 | `searches.md` | The coverage matrix: place × site, one status word per cell (below) | Every round |
-| `docs/links.md` | One row per child-parent link: grade, why, and whether everything below it holds | When a grade changes |
+| `tree.json` | People, facts, sources and links, each link with its grade. `family.py check` works out what holds | Every round |
+| `docs/links.md` | Only without Python: one row per link, with grade, why, and whether everything below it holds | When a grade changes |
 | `doubts.md` | What does not fit, both versions, which is stronger, and the one paper or answer that would settle it | When a conflict appears or closes |
 | `docs/archives.md` | Archives and record sets not yet used, with what they hold and how to reach them | When one is found or exhausted |
 | `docs/regions/<place>.md` | Per-region guide: which records exist for that place and era, where they are, what they are called locally | When a new region opens |
@@ -42,11 +43,13 @@ For a long browse, log the range covered and the range left: "images 1 to 120 of
 
 ## Entry shape
 
+`scripts/family.py log` writes the frame of an entry and its number. Add the quote and the reasoning under it.
+
 ```
 ### 12. FamilySearch, civil births of the county, 28 Dec 2026
 Query: surname `Almási`, place Bodrogfalva, 1880 to 1890, no exact on parents.
 Opened: film 1234567, images 40 to 96 (Bodrogfalva).
-Found: Margit Almási, b. 3 May 1884, father Mór, mother Róza Varga.
+Found: Margit Almási, b. 3 May 1884, father Mór, mother Vilma Varga.
   Quote: "<as written>" / <translation>.
 Fits: town, father's name, the 1881 marriage (entry 6).
 Does not fit: the family says the next village, not this one; mother's trade absent.
@@ -61,7 +64,7 @@ Keep a list of every candidate you looked at and rejected, with the reason: a st
 
 ## A tree file as well as a log
 
-Keep the tree itself in one machine-readable file (JSON or GEDCOM) with, per person, the fact marks and a source id per fact, so the page and the exports are generated from it rather than hand-maintained. Keep two exports when any living person is in it: a private one and a shareable one with living people's names and dates removed. Have a validator run over both.
+Keep the tree itself in one machine-readable file (JSON or GEDCOM) with, per person, the fact marks and a source id per fact, so the page and the exports are generated from it rather than hand-maintained. Keep two exports when any living person is in it: a private one and a shareable one with living people's names and dates removed. `scripts/family.py share` makes the second one.
 
 ## One set of status words
 
@@ -120,30 +123,38 @@ Images get two extra words of their own, since a page can be opened and still no
 
 Raw observations first, conclusions second, in separate places. And never rewrite a shared data file from a copy you loaded before someone else's change. Re-read it, then apply your delta.
 
-## A shape for the data file
+## The shape of tree.json
 
-Two tables, not one. People hold their own facts; links are objects in their own right, because the grade, the reason and the sources belong to the **link**, not to either person.
+People hold their own facts. Links are separate, because the grade, the reason and the sources belong to the **link**, not to either person. `scripts/family.py check` reads this shape:
 
 ```
-person:   id, names[] (form, script, source), sex, events[] (type, date_raw,
-          date_earliest, date_latest, place_then, place_now, sources[], mark),
-          living_status, research_status
-link:     child_id, parent_id, kind (birth|adoptive|step|guardian),
-          grade (A|B|Bf|C|D|disproved), holds, reason, discriminating_test,
-          sources[], independence_group, supersedes
-source:   id, repository, collection, film, volume, page, act, url, record_id,
-          type (original|derivative|authored), informant, quote, translation
-coverage: id, repository, place, series, years, names_checked, control_query,
-          control_result, status, scope, checked_date
-hypothesis: id, claim, for[], against[], discriminating_test, status
-ticket:   id, ahnentafel, question, status, depends_on, claimed_by, reopen_if
+{
+ "subject": "P1",
+ "sources": {"S1": {"title": "Birth act 41", "seen": "image", "link": "https://..."}},
+ "people": [{"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "sex": "m", "status": "dead",
+   "facts": [{"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]}],
+ "links": [{"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Act 41 names the father",
+   "sources": ["S1"], "settles": ""}]
+}
 ```
 
-Generate the page, the GEDCOM exports and the statistics from this. Keep the prose biographies free of grades and process; those live here.
+- `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
+- A source has a `link`, or `held_by` with who has the paper.
+- `status`: `dead`, `living` or `unknown`. Unknown is treated as living.
+- `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884` are understood. Other words are kept and shown as written.
+- `settles` is the one record that would decide a Bf, C or D link.
+- `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
+- Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
+
+A complete invented example is in the [skill's repository](https://github.com/OrenSegal/genealogy-research-agent-skills/blob/main/examples/tree.json).
 
 ## Starting a project that has no ledger
 
-Create these before the first search, each with its header row, then put the interview into the log as entry 1.
+```
+python3 <skill folder>/scripts/family.py init .
+```
+
+It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. Without Python, make these by hand:
 
 `docs/links.md`
 
@@ -187,5 +198,3 @@ and below it, one row per person:
 ```
 
 `docs/rejected.md`, `docs/ask-owner.md` and `docs/friction.md` start as plain dated lists.
-
-On a small project the same content in fewer files is fine, as long as nothing is dropped. What is never optional: the negative log, the per-site "how to search it well" notes, and the holds column.
