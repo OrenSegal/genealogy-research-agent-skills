@@ -90,7 +90,7 @@ A marriage record often names four parents, so it is worth more than a birth rec
 
 ## The page
 
-Finding people is half of it. The other half is something the family will open: a fan chart, a card per person with its sources, the scans, a timeline, a map, the open questions with a way to answer them, and a visible mark of how sure each person is. `references/page.md`.
+Finding people is half of it. The other half is something the family will open: a fan chart, a card per person with its sources, the scans, a timeline, a map, the open questions with a way to answer them, and a visible mark of how sure each person is. `scripts/page.py` builds it from `tree.json`; `references/page.md` says what to add.
 
 ## References
 
