@@ -212,6 +212,11 @@ def structure(tree):
             out.append(f"source {i}: seen must be one of {', '.join(SEEN)}")
         if not (s.get("link") or s.get("held_by")):
             out.append(f"source {i}: no link and nobody who holds it")
+    if not isinstance(tree.get("places") or {}, dict):
+        return [*out, 'places: write {"name of the place": [latitude, longitude]}']
+    for k, v in (tree.get("places") or {}).items():
+        if not (isinstance(v, list) and len(v) == 2 and all(type(n) in (int, float) for n in v) and abs(v[0]) <= 85 and abs(v[1]) <= 180):
+            out.append(f"place {k}: write [latitude, longitude], as two numbers")
     for p in people:
         who = f"{p.get('id')} {p.get('name', '')}"
         if p.get("status") not in STATUS:
@@ -650,6 +655,11 @@ def make_copy(tree, wide=False, everyone=False, redact=(), keep=None, first=None
                 told["not in this part"] += 1
             elif not bad("doubts.md", row):
                 out["doubts"].append(row)
+    # Last, when all that is held back is gone: a place that nothing here still names could be the town of a living person
+    said = " ".join(str(f.get("place", "")) for f in rows_)
+    places = {k: v for k, v in (tree.get("places") or {}).items() if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", said)}
+    if places:
+        out["places"] = places
     told["blanked"] = sum(bool(p.get("living")) for p in out["people"])
     told["facts"] = sum(p.get("withheld", 0) for p in out["people"])
     lost = [x for x in redact if not hit[x]]

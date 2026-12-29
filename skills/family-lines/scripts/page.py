@@ -22,7 +22,7 @@ from pathlib import Path
 import family
 
 ENGINE = Path(__file__).resolve().parent.parent / "page"
-SECTIONS = {"tree": ("tree-top", "Tree"), "known": ("known", "What we know"), "relatives": ("circle", "Relatives"),
+SECTIONS = {"tree": ("tree-top", "Tree"), "map": ("map", "Map"), "people": ("people", "People"), "known": ("known", "What we know"), "relatives": ("circle", "Relatives"),
             "related": ("related", ""), "branches": ("branches", ""), "timeline": ("timeline", "Timeline")}
 SETTINGS = {"title": str, "sections": list, "words": dict, "accent": str, "lines": list, "fonts": dict, "round": int}
 HUES = 7
@@ -47,8 +47,8 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     """page: a title and the sections. data: {file name: JavaScript}. images: paths, served from img/.
     css: more styles, after the engine's own. fonts: paths, served from fonts/."""
     out = Path(out)
-    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js"))
-    files = {"engine.css": part("base.css") + part("page.css") + css,
+    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js")
+    files = {"engine.css": part("base.css") + part("page.css") + part("site.css") + css,
              "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();\n}\n", **data}
     if he:
         files["he.js"] = "window.HEBREW=" + js(hebrew(he, page + engine + "".join(data.values()))) + ";\n"
@@ -56,7 +56,7 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     order = [n for n in files if n.endswith(".js") and n != "engine.js"] + ["engine.js"]
     files["index.html"] = (
         f'<!DOCTYPE html>\n<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}"><head><meta charset="utf-8">\n{head.strip()}\n'
-        f'<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="robots" content="noindex">\n'
         f'<link rel="stylesheet" href="engine.css"></head><body>\n{body.strip()}\n'
         + "".join(f'<script src="{n}"></script>\n' for n in order) + "</body></html>\n")
     files = {n: t.encode("utf-8") for n, t in files.items()} | {"img/" + Path(i).name: Path(i).read_bytes() for i in images}
@@ -146,7 +146,13 @@ def from_tree(tree):
                 families[tuple(sorted((i, f["with"]), key=lambda x: sex[x] == "f"))] = []
     events.sort(key=lambda e: re.search(r"\d{4}", e[0])[0])
     return {"people": people, "families": [[*k, v] for k, v in families.items()], "grades": grades,
-            "events": events, "start": [tree["subject"]]}
+            "events": events, "start": [tree["subject"]],
+            **({"map": {"places": {k: [plain(k), *v] for k, v in tree["places"].items()}, "trips": []}} if tree.get("places") else {})}
+
+
+def off_map(tree):
+    """Places that are not on the outline in world.json. It has Europe, the Mediterranean, the Near East and eastern North America."""
+    return [k for k, (lat, lon) in (tree.get("places") or {}).items() if not (6 <= lat <= 60 and -84 <= lon <= 97)]
 
 
 def settings(text):
@@ -299,6 +305,8 @@ def main():
     files = build(a.out, read("page.html") or shell(tree, made), data, sorted((a.folder / "img").glob("*.*")), he, a.lang,
                   style(made, fonts) + "\n" + read("page.css"), fonts)
     print(f"{a.out / 'index.html'}: {len(files)} files")
+    if off_map(tree):
+        print("No coast or border is drawn around these places, only their circle: " + ", ".join(off_map(tree)))
     if not a.with_living and any(n.startswith("img/") for n in files):
         print("Photos are not checked. Look for living people in them before you share the page.")
     return 0
