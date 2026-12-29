@@ -16,14 +16,40 @@ Anyone born within about the last 110 years with no death record is **possibly l
 
 | Stopped | Not stopped |
 |---|---|
-| `share` and `page` copy approved fields only, give everyone a new id, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names` |
+| `family.py share` and `page.py` copy approved fields only, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names`. A description: "her youngest daughter" |
 | `--wide` on both also blanks the parents of living people | A family small enough to guess from the grandparents |
-| `lookup.py` does not send a living person's full name | What you type into a browser or another tool |
-| The page loads nothing and sends nothing | What the reader does with the file |
+| `lookup.py` and `archives.py` do not send a living person's full name | What you type into a browser or another tool |
 
-**A blanked person can still be found.** "Living", child of two named parents who died in a small town, is one person. And a shared tree shows the mother's maiden name, which some banks still use as a security question. So for anything beyond close family use `--wide`, and say no to a public page without it.
+**A blanked person can still be found.** "Living, child of two named people who died in a small town" is one person, and a mother's maiden name is still a security question at some banks. For anyone beyond close family use `--wide`, and never put a page on the open web without it.
 
-**Test the net before you trust it.** Put a made-up living name into a copy of the tree, in a place field, and see that the export stops.
+**Test the net before you trust it.** In a copy of the tree, put a living person's name in a place field, and see that the export stops.
+
+## A part, and what to black out
+
+`family.py share tree.json OUT` takes these together. OUT ends in `.txt` or `.md` to read, `.ged` for other programs, `.json` for another agent.
+
+| Wanted | Add |
+|---|---|
+| A person and their ancestors | `--up P5` |
+| A person, their descendants and the partners | `--down P5` |
+| All blood relatives of a person, and the partners | `--kin P5` |
+| Other contents. Without this: people and events | `--parts people events sources reasons log doubts`, or `all`. The log and the doubts only in text |
+| A person, one fact, a kind of fact, or an event held back | `--redact P5 P3.burial conviction E1` |
+| Everything that has a word or a phrase held back | `--redact "Mill Road"` |
+| No stop at a living person's name: leave out each item that has one | `--hold-back` |
+| Everyone, living too, for the owner alone | `--with-living` |
+
+- A hidden name takes the **whole** fact, reason or log entry with it. With only the name gone, "[...], born 1961 in Haifa" is still that person.
+- `--redact` with something that is nowhere in the tree stops, because it is most often a spelling mistake.
+- The log was written for you, not for the family. It can describe a living person without a name. Read all of it before you share it, and leave it out for anyone beyond close family.
+- What is held back is marked, and a mark can be guessed. When even that is too much, leave the person's branch out.
+- For a relative who goes on with their own agent: `--with-living --kin ID --parts all` into a `.json` is a tree that works by itself. It holds living people, so it goes only to someone the owner chose. Disproved links stay behind: tell them.
+
+## DNA is out of scope
+
+Do not ask for DNA results, open them, upload them or work anything out from them: no raw files, match lists, shared segments or ethnicity estimates. A result speaks for relatives who never agreed, and it can show a parentage nobody asked about.
+
+If the owner says "a DNA test showed this", do three things. Log it as something a relative told you. Grade the link C at most, with the paper record that would settle it. Point them to the testing company's own tools or a genetic genealogist. Never write whose test it was in a file that will be shared.
 
 ## Where leaks actually happen
 
@@ -35,12 +61,6 @@ Check the whole output, not the visible text: maiden names, transliterations, im
 - Consent to be recorded is not consent to be quoted publicly, and consent to store a photograph is not consent to display it. Ask for each separately.
 - A child's agreement does not count. Ask the parent.
 - Never run face matching or reverse-image search on a living person, and never identify someone from a face.
-
-## DNA is out of scope
-
-Do not ask for DNA results, open them, upload them or work anything out from them: no raw files, match lists, shared-segment figures or ethnicity estimates. A result speaks for relatives who never agreed, it can expose a parentage nobody asked about, and an AI agent is not the place for it. Some models refuse it halfway, which is worse than not starting.
-
-If the owner says "a DNA test showed this", do three things. Log it as something a relative told you. Grade the link C at most, with the paper record that would settle it. Point them to the testing company's own tools or a genetic genealogist for the rest. Never write whose test it was in a file that will be shared.
 
 ## Sensitive matters
 

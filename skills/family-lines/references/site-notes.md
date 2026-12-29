@@ -5,6 +5,7 @@ What cost us an hour on each site, so it does not cost you one. Read the row bef
 **Where a note comes from**
 - **used**: seen in our own research sessions, December 2026.
 - **kit**: reported by the [Ethical Genealogy Agent Kit](https://github.com/starl3xx/ethical-genealogy-agent-kit) (MIT). We did not check it.
+- **playbook**: reported in the research notes of another family project. We did not check it.
 
 Sites change. If a note does not match what you see, trust the site and fix the note.
 
@@ -21,6 +22,8 @@ A zero on these sites often means the search did not work.
 | MyHeritage | The first page without signing in. The filter for the father leaves other rows in | Sign in, and count the pages you read | used |
 | National Library of Israel, newspapers | Reading the page too soon. Error 520 means the search did not run | Wait. Take the date from the gravestone and read the next two months | used |
 | Yad Vashem names | The place box | An address with `gn_last_name=` and `gn_place=`, each with its `gnt_...=yvSynonym`. Wait about 8 seconds | used |
+| Yad Vashem names | Searching only for the person who died | Search also for who sent the page of testimony. They are often family, and name the town | playbook |
+| JRI-Poland | The new site's test search covers less | The older site, `legacy.jri-poland.org` | playbook |
 | JDC names index | A place in the query, because most rows have none | The name alone, in Latin letters | used |
 | Montefiore censuses | A Hebrew spelling that is not the site's own. Old filters stay after "Reset" | Part of the name in Latin letters. Clear the boxes by hand | used |
 | Arolsen online collection | `?s=` in the address filters nothing | The search box | used |
@@ -47,6 +50,9 @@ A zero on these sites often means the search did not work.
 ## Who may search what
 
 - **FamilySearch.** Its terms limit automatic use. The kit leaves the whole site to people. In our project the owner signed in and let the agent read search lists and film images, one page at a time, and never record or tree pages. The owner decides which, and it goes in `docs/method.md`.
-- **US National Archives catalogue.** Its `robots.txt` forbids tools on the search (checked 28 December 2026). The owner searches.
-- **Library of Congress.** It often answers a program with a block. The kit above has a tool for its open data sets and explains how to ask the library for access. Its offline tests pass. We have not used it on the live services.
+- **FreeBMD, FreeCEN, FreeREG.** Access is "only permitted manually via the search page", and programs that enter the search are "strictly forbidden". Give the owner the words to type, not a ready-made link. (terms read 29 December 2026)
+- **Matricula, ScotlandsPeople.** Their terms forbid automatic tools. Matricula names AI agents. The owner opens the pages. (terms read 29 December 2026)
+- **Archion, Filae.** The same, reported by the kit.
+- **US National Archives catalogue.** Its `robots.txt` forbids tools on the search page (checked 28 December 2026). With a free key, `archives.py nara` may search through the official API. Without one the owner searches.
+- **Library of Congress.** It blocks programs that it does not know. How to ask for access, and what is open without it: `references/lookups.md`.
 - **A tool's refusal may not be a person's.** Several sites that refused our tools opened normally for the owner. Hand over the address.

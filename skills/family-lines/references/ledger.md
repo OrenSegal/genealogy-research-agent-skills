@@ -2,7 +2,7 @@
 
 The ledger is the project. The tree is an output of it. An agent that finds a record and does not log it has done nothing, because the next agent will open the same book.
 
-**Read the index before the first search. Log each finding as it happens.** If the session is interrupted, what is in the ledger is all that survives.
+**Look before the first search: `family.py brief`, then `family.py brief . NAME`. Log each finding as it happens.** If the session is interrupted, what is in the ledger is all that survives.
 
 ## The files
 
@@ -17,10 +17,11 @@ The ledger is the project. The tree is an output of it. An agent that finds a re
 | `doubts.md` | What does not fit, both versions, which is stronger, and the one paper or answer that would settle it | When a conflict appears or closes |
 | `docs/archives.md` | Archives and record sets not yet used, with what they hold and how to reach them | When one is found or exhausted |
 | `docs/regions/<place>.md` | Per-region guide: which records exist for that place and era, where they are, what they are called locally | When a new region opens |
-| `docs/lanes.md` | The parallel work plan, the site claims table, and any lock files beside it | Every session that starts or stops |
+| `docs/lanes.md` | The parallel work plan and the claims table, which `family.py take` and `drop` keep | Every session that starts or stops |
 | `docs/rejected.md` | Candidates looked at and rejected, and the namesake registry, with the reason for each and what would reopen it | When one is rejected |
 | `docs/ask-owner.md` | The queue of lookups only the owner can run, in order, and the paid queue with prices | Every round |
 | `docs/friction.md` | Workflow failures, not findings: the ignored filter, the file that was a login page | When one bites |
+| `originals/`, `docs/moving.json` | Old work that was brought in, and the state of each file. `moving.py` keeps the list: `references/moving.md` | When old work comes in |
 | `docs/inbox/<lane>.md` | One file per lane, written by that lane's session, merged later | Per lane |
 
 Small project: the same content in fewer files is fine. What is not optional is the **negative log** and the **per-site "how to search it well"** column.
@@ -43,7 +44,7 @@ For a long browse, log the range covered and the range left: "images 1 to 120 of
 
 ## Entry shape
 
-`scripts/family.py log` writes the frame of an entry and its number. Give `--for` the id of the person whose parents you were after, so that `next` can show it. Add the quote and the reasoning under it.
+`scripts/family.py log` writes the frame of an entry and its number. Give `--for` the id of the person whose parents you were after, so that `family.py next` can show it. Add the quote and the reasoning under it.
 
 ```
 ### 12. FamilySearch, civil births of the county, 28 Dec 2026
@@ -58,9 +59,19 @@ Not found: no Almási or Varga marriage 1900 to 1920. Zero trusted: yes, the
 Grade effect: Margit to Mór stays C. The marriage record would make it B.
 ```
 
+## Requests that are out
+
+An archive can take months to answer, and then nobody remembers the question. So `family.py log --status asked` wants two more things: `--why`, what the answer will decide, and `--next`, what to do when it comes. `family.py brief .` shows every open request until it is answered, the oldest first.
+
+When the answer comes, run `family.py asked . NUMBER`. It shows the request and where those people stand now. Then log what the answer says, with `--answers NUMBER`. "We have nothing" is an answer too: log it `partial`, unless they say exactly what they searched. If lanes are merged and an entry gets a new number, change the `Answers:` line that points to it.
+
 ## Rejected matches
 
 Keep a list of every candidate you looked at and rejected, with the reason: a stone number, a row id, the father's name that did not match. Without it, the same candidate is re-found and re-argued every few weeks, and eventually someone accepts it.
+
+## A tree file as well as a log
+
+Keep the tree itself in one machine-readable file (JSON or GEDCOM) with, per person, the fact marks and a source id per fact, so the page and the exports are generated from it rather than hand-maintained. Keep two exports when any living person is in it: a private one and a shareable one with living people's names and dates removed. `scripts/family.py share` makes the second one.
 
 ## One set of status words
 
@@ -73,7 +84,7 @@ The same six words everywhere, in the matrix cell, the log entry and the coverag
 | **partial** | Some of it was read, or the zero cannot be trusted. Say which, and what would make it *read*. |
 | **blocked** | The site, the account or the paywall refused. Not the same as "not found". |
 | **not searched** | Never opened. Includes "the set exists but is not filmed". |
-| **asked** | A letter, request or paid order is out. It is waiting, not missing: do not order or search the same thing again. Add who, when and what was asked. |
+| **asked** | A letter, request or paid order is out. It is waiting, not missing: do not order or search the same thing again. Add who, when and what was asked. See "Requests that are out". |
 
 Where a set is read and genuinely does not cover those years, write **gap confirmed** beside *read*: it closes the question permanently rather than inviting a repeat.
 
@@ -127,6 +138,7 @@ People hold their own facts. Links are separate, because the grade, the reason a
 {
  "subject": "P1",
  "sources": {"S1": {"title": "Birth act 41", "seen": "image", "link": "https://..."}},
+ "places": {"Bodrogfalva": [48.29, 21.44]},
  "people": [{"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "sex": "m", "status": "dead",
    "facts": [{"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]}],
  "links": [{"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Act 41 names the father",
@@ -137,16 +149,31 @@ People hold their own facts. Links are separate, because the grade, the reason a
 - `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
 - A source has a `link`, or `held_by` with who has the paper.
 - `status`: `dead`, `living` or `unknown`. Unknown is treated as living, unless a death, a birth or a child's birth shows otherwise. A guess never does.
-- `date` stays as the record gives it. `1884-05-03`, `1884`, `about 1884`, `before 1884` and `between 1880 and 1884` are understood. Other words are kept and shown as written.
-- `settles` is the one record that would decide a Bf, C or D link.
-- `private`: `true` keeps a person off every shared copy, even if they died. The import sets it where the GEDCOM file says so.
-- `names`: every other form that appears in a real record. The checker uses them to keep living people out of the shared copy.
+- `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884`, `before 1884`, `between 1884 and 1886` are understood. Other words are kept and shown as written.
+- `private`: `true` keeps a person off every shared copy, even if they died.
+- `names`: every other form that a real record uses. The scripts look for these too when they keep living people out.
 - A `marriage` fact goes on one of the two people, with the other's id in `with`.
-- `places`, beside `people`, puts places on the map: `{"Miskolc": {"at": [48.1, 20.78]}, "Bodrogfalva": {"at": [48.2, 21.4], "region": true}}`. Latitude first. `region` means the exact spot is not known.
+- `places` is optional: the latitude and longitude of each name that the facts use, for the map. `references/page.md`.
+- Use ids like `P12`. The page keeps them, and an id that is a name gives the person away.
+- `settles` is the one record that would decide a Bf, C or D link.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
+- `private` on one fact or event keeps only that off every shared copy. The copy says that something was withheld, and not what kind.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
 
-A complete invented example is in the [skill's repository](https://github.com/OrenSegal/genealogy-research-agent-skills/blob/main/examples/tree.json).
+### Shared events
+
+What happened to several people is written once, in `events`, beside `people` and `links`. The page and the copies show it for everyone in it, and the timeline shows it once.
+
+```
+"events": [{"id": "E1", "type": "immigration", "date": "1921-04", "place": "Haifa", "people": ["P3", "P4"], "mark": "d", "source": "S2"}]
+```
+
+- `mark` and `source` work as in a fact. They speak for everyone listed, so list only the people whom the source names.
+- Birth, baptism, marriage, death and burial are never events. They stay facts of one person: whoever came to a funeral did not die.
+- Do not write the same thing as a fact too. An event proves no parent link.
+- GEDCOM has no shared event, so an export writes it on each person, with the others in a note.
+
+A complete invented example is in the [skill's repository](https://github.com/OrenSegal/stemfast/blob/main/examples/tree.json).
 
 ## Starting a project that has no ledger
 
@@ -154,7 +181,9 @@ A complete invented example is in the [skill's repository](https://github.com/Or
 python3 <skill folder>/scripts/family.py init .
 ```
 
-It makes `tree.json`, the files above, and an `AGENTS.md` with the rules any agent must follow in that folder. It keeps any file that exists. Then put the interview into the log as entry 1. Without Python, make these by hand:
+It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. From a GEDCOM file, use `family.py import FILE.ged . --subject NAME` instead. It makes the same files, marks every fact `f` (the file says so) and every link D, keeps the file's "private" marks, and lists any third birth parent in `doubts.md`. It does not read notes or photos.
+
+Without Python, make these by hand:
 
 `docs/links.md`
 

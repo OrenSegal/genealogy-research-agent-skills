@@ -1,0 +1,24 @@
+<!--tree-->
+<section class="band" id="tree-top">
+<div><h1>{{TITLE}}</h1>
+<p>The fan starts with one person in the middle. Put another person there, or turn the fan to see the children and grandchildren. Select a name to see each fact.</p>
+<div class="key"><span>Each fact has a mark:</span><span><span class="t d">Documented</span> a record that was read</span><span><span class="t f">Told by family</span> a relative said it</span><span><span class="t g">Guess</span> not confirmed</span></div><p class="drag">Drag the fan sideways to see both sides of the family. Press the minus button a few times to see all of it.</p></div>
+<div id="tools" class="tools"></div><div id="legend" class="legend"></div>
+<div class="stage"><div class="scroll" id="wrap"><div id="tree"></div></div><div class="zoom"><button data-z="1.5" aria-label="Zoom in">+</button><button data-z="0.667" aria-label="Zoom out">&minus;</button></div></div>
+<div class="say"></div><div class="yb"></div><div class="yk" hidden></div>
+</section>
+<!--map-->
+<section class="band lake" id="map"><h2>Map</h2><div id="maps"></div><p>A circle is a place, with the number of people there. A dashed circle is only a guess. Its colours are the family lines. Lines join the places of a journey and do not show the road. The borders are of today.</p></section>
+<!--people-->
+<section class="band" id="people"><h2>People</h2><p>The mark says how sure the link to that person is: Documented, Told by family or Guess.</p></section>
+<!--known-->
+<section class="band lake" id="known"><h2>What we know</h2><p>Each row is one generation back. A filled part is proven by a record.</p>{{KNOWN}}</section>
+<!--relatives-->
+<section class="band lake" id="circle"><h2>Uncles, aunts and cousins</h2><p>Each column is one line of the family, and each row is one generation. Select a box to see its people.</p><div id="kinchart"></div></section>
+<!--related-->
+<section class="band" id="related"><h2>How are two people related?</h2><div class="kinship" id="kinship"></div></section>
+<!--branches-->
+<section class="band lake" id="branches"><h2>Brothers, sisters and cousins</h2><div id="kin"></div></section>
+<!--timeline-->
+<section class="band" id="timeline"><h2>Timeline</h2><p>Each bar is a life, and each mark on it is an event. The faded part of a bar means that a date is missing. Drag across the chart to select a year.</p><div class="yb"></div><div class="yk" hidden></div><div class="life" id="life"></div><details><summary><h3 style="display:inline">All events, with their sources</h3></summary><ol class="time" id="tl"></ol></details></section>
+<aside id="who" role="dialog" hidden></aside>

@@ -1,48 +1,137 @@
 # The family page
 
-The research is for the family. A log nobody opens has told nobody where they come from. Make the page as soon as three people are in the tree: it is also the best audit, because it cannot hide a person with no source.
+The research is for the family, not for the researcher. A log nobody opens has not told anyone where they come from. Build the page early: it is also the best audit of the data, because a page cannot hide a person with no sources.
 
-```
-python3 <skill folder>/scripts/family.py page tree.json family.html --title "The Almasi family"
-python3 <skill folder>/scripts/family.py page tree.json reunion.html --wide
-python3 <skill folder>/scripts/family.py page tree.json research.html --private
-```
+## The engine
 
-The first is for close relatives. The second is for everyone else: it blanks the parents of living people too, so nobody can be worked out from them. The third is for the owner only: it names living people and shows the sources, the reason for each grade, and what would settle it. All come from `tree.json`, so they cannot drift apart. Never edit the output. Change the tree and build again.
+`python3 <skill folder>/scripts/page.py FOLDER OUT` makes a small website from `tree.json`. The menu opens one view at a time: a fan that turns to ancestors or descendants of anyone, a map of everyone, a list of all the people, a chart of uncles and cousins, how two people are related, and lifelines. Each person has a card. Search finds people, places and journeys from any view, and the family line you choose holds on the tree, the map, the people and the timeline. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--wide` hides the parents of living people too, for anyone beyond close family. `--with-living` shows everyone, with sources, and is for the family's own eyes.
 
-## What it shows
+OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files with a new date, because the build rewrites just what changed; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
-| Part | What a relative sees |
+The page asks nothing of the internet: no web fonts, no scripts, no counters. Nobody learns that a relative opened it. It prints on landscape paper, the fan on the first sheet.
+
+## The map
+
+The map shows each person at every place that their facts, journeys and events name. A circle is a place, with the number of people. Play the years to see where each person who was alive was last known to be. People with no known place are counted above the map and listed, not dropped.
+
+It needs coordinates, so add the places to `tree.json`: `"places": {"Bodrogfalva": [48.29, 21.44]}`. Write the name as the facts write it. Look the coordinates up, do not guess them. A place that you know only as a region gets no entry. The shared copy keeps only the places that a visible person's facts name.
+
+The outline that comes with the page covers Europe, the Mediterranean, the Near East and the east of North America. The build names each place outside it: the pin shows, on an empty background. For a tree that needs more, set `world` in `story.js`: the SVG paths `land` and `b` (borders), in the same scale as `page/world.json`.
+
+## Links
+
+The address keeps what is on the screen, and the back button works. `#map?year=1929` opens the map in that year. `line`, `place`, `who`, `journey` and `person` work in the same way. The addresses hold ids and not names.
+
+## Put it on the web
+
+OUT is plain files, so any host for static files can serve it, and it also opens from a folder with no server. Before you upload, ask the owner who may see it. On most free hosts, anyone with the address can open the page. If it shows living people, use a host that asks for a password or a sign-in. A hard address is not protection. The page asks search engines not to list it, and that is not protection either.
+
+## Make it theirs
+
+Ask the owner what the page is for, then write `page.json` beside `tree.json`. Every key is optional, and a wrong one stops the build.
+
+| Key | What it does |
 |---|---|
-| **Ancestors** | A half-circle fan. Solid means proven, striped means not, dashed means nobody is named yet. A tap opens a person, and "Put in the centre" moves the fan up a branch |
-| **Lifetimes** | One bar per person. A bar that fades out has no known death |
-| **Places** | A map, when `places` in `tree.json` has positions. No lines between dots: nobody recorded the road |
-| **Year** | One slider under all three. Play runs through the years |
-| **Card** | The facts with their marks, and **what this rests on**: every link down to the start, with its grade |
-| **Can you help?** | The weakest links as questions, the ones that carry most people first |
+| `title` | The heading. Without it: the surnames of the nearest ancestors that can be shown |
+| `sections` | Which parts, in this order: `tree`, `map`, `people`, `known`, `relatives`, `related`, `branches`, `timeline`. `tree` is always there. `map` shows only when a place has coordinates |
+| `words` | `{"timeline": ["heading", "text under it"]}` for any section |
+| `accent` | One dark colour, `#2f5d3a`, for the buttons and the year line. The dark theme gets a lighter one by itself |
+| `lines` | The colours of the family lines, in turn. Give six, or they repeat |
+| `fonts` | `{"headings": "Palatino", "text": "Verdana"}`. For a font of your own put `Name.woff2` in `fonts/`, with a licence that allows it, and write `Name` |
+| `round` | Corners, 0 to 24 |
 
-"I know something" gives the relative a text to copy and send. The page itself sends nothing and loads nothing. It is one file that works offline.
+`page.css` holds your own styles and comes last, so it wins. Start from the family: the colours of a photograph, a trade, a place. Look at the page on a phone, in the dark theme and on paper before you show it.
 
-## Adding to it
+"What we know" counts what is proven in each generation and asks about up to six links that a relative could settle. It never asks about anyone hidden.
 
-Scans, recordings and a second language are not in the template. Copy `scripts/page.html` into the project, change the copy, and keep these rules:
+## Add to it
 
-- **Copy approved fields, never remove fields.** `family.py share` writes a clean `tree.json` to build from. A list of what may pass fails safe. A list of what may not fails silently.
-- **Escape everything.** A name or a place can hold markup. Put it in as text.
-- **No outside fonts, maps or scripts.** Each one tells another company who opened the family page.
-- **Never colour alone** for how sure something is. Pair it with a pattern and a word. Never a percentage.
-- **The build fails loudly** when a quote, a time or a source id does not exist.
-- **Show the scan beside the transcript.** The scan is the authority. Strip the photo's metadata first.
-- Quote testimony only from the transcript file, with its time, after reading the minutes around it. Never publish a raw machine transcript: it is wrong exactly where it matters, in the names.
-- A map never puts a place you know only as a region on that region's capital. Set `region`.
-- What a relative sends goes to the log, not into the tree.
+Put these beside `tree.json`:
 
-## Never
+- `page.html`: a title and the sections, in place of `page/shell.html`. Keep the ids that the shell has. The settings `title`, `sections` and `words` do nothing then. Add `<section id="map"><div id="maps"></div></section>` for the map and `<div id="tv"></div>` for a filmed testimony.
+- `img/`: the photos. Each one also needs `<figure><img src="img/NAME.jpg"></figure>` in `page.html`, or `faces` and `photos` skip it.
+- `story.js`: `window.FAMILY={...window.FAMILY, ...}` with any of these keys. A key replaces what the tree gave: to keep the births and deaths, start `events` with `...window.FAMILY.events` and put all of them in order of time.
 
-- No moving photographs, cloned voices, chatbots speaking as the dead, or generated pictures of events, documents or people, not even as a placeholder. A family cannot unsee a fake of their grandfather.
-- Do not name a person from a face.
-- Do not soften what a source says. Cut only what the owner asked to keep off, and keep a list of what was cut and why.
+| Key | Shape |
+|---|---|
+| `start` | one or two ids in the middle of the fan |
+| `lines` | `[[id of an ancestor, name of the line, '#colour'], ...]` |
+| `events` | `[[date, text, source, 'd'/'f'/'g', [ids]], ...]`. The text picks the mark on the bar: born, marry, dies or killed, comes or sails or arrives |
+| `map` | `{places:{key:[name,lat,lon]}, trips:[[title,[[place,date,text,mark,[ids],film moment,line]]]], areas:[[name,lat,lon,1 for a sea]]}`. `line` is 1 for a curve from the place before, or `[lat,lon]` to bend over the sea |
+| `flags`, `moves` | `{code:[name of the state, SVG shapes in a box of 24 by 16]}`, `{id:[from code, to code, year, mark]}`. Two small flags on the person's cell. Draw the flag of the state **at that time**, not of today, and leave the move out when the time is too uncertain to choose one |
+| `faces`, `photos` | `{id:['a.jpg',width,height,centre x,centre y,half size]}`, `{id:['a.jpg']}`. Only people the family has named |
+| `clips`, `film` | `[{id,clip,at,who:[ids],en:[title,quote],he:[title,quote]}]`, `{url,slide:{clip:number}}` |
+| `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
+| `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |
 
-## Before you send it
+- `he.json`: `{English: Hebrew}`. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
 
-Read `privacy.md`, open the file yourself, and ask the owner. Ask again before each update of a page relatives already have.
+The engine knows years from 1500. The time line starts at the decade of the earliest date, or at `from`.
+
+`story.js`, `page.html` and `he.json` are yours and may hold HTML. Text from `tree.json` is always shown as plain text. A tree of 4,000 people opened in about a second on a laptop.
+
+## What earns its place
+
+- **A fan chart.** A half-circle from one person outward reads better than a box tree for ancestry, fits on a phone, and makes the empty wedges obvious. Give each side of the family its own colour. Mark an unproven stretch differently (stripes, a dashed wedge, a lighter fill) so nobody reads a guess as a fact.
+- **A card per person**: names in every form, the facts with their mark (`d` / `f` / `g`), the source behind each fact, the scans, and a link to the moment in any recording where they are spoken about.
+- **The original pages**, with a transcription and a translation beside them. The scan is the authority; the machine transcript is a draft a person corrects.
+- **A timeline and a map.** An event in `events` of `tree.json` stands on the timeline once, with everyone in it. A map with a play control, where the family moves across the years, is the thing relatives actually sit and watch.
+- **A confidence mark per person**, visible, not buried in a tooltip. It is derived from the weakest link on their path to the subject, so a well-documented ancestor behind one family-memory link shows as unproven, which is the truth. If the page cannot show that a person is a guess, do not put them on it.
+- **An open-questions page**, with an "I know something" control under each question. The questions are the part relatives can answer; some of them will.
+- **An empty box you can tap.** If a relative knows who belongs in a gap, let them say so from the page.
+
+## Two audiences, two pages
+
+Build the family page and the research page from **one source file** with markers for which blocks belong to which, so the two cannot drift apart. The research page holds the open points, the drafts of letters, and anything about living people. Only the family page is shared.
+
+## Rules that are not negotiable
+
+- **Living people**: no names, dates, addresses or document numbers on anything shared, unless the owner has ruled otherwise in writing with a date. Generate a shareable export with them stripped, and a validator that fails the build if one leaks.
+- **No invented media.** No moving photographs, no cloned voices, no generated images of historical events, no chatbot speaking as a dead relative. Memorial institutions object to invented victims and invented images for good reason, and a family cannot unsee a fake of their grandfather. Show the real scan, the real recording, the real silence where there is nothing.
+- **Do not publish a raw machine transcript.** It is wrong in exactly the places that matter: names.
+- **Quote testimony only from the transcript file**, with its timestamp, and read the surrounding minutes before you use a line. A sentence pulled out of a filmed testimony can invert its meaning.
+- **Do not soften what a source says** because it is hard to read. Cut only what the owner has asked to keep off the page, and keep a list of what was cut and why.
+- **Do not identify a person from a face.**
+
+## Build discipline
+
+- One build step produces every page and export from the source file and the data file. Nothing hand-edited downstream.
+- The build fails loudly when a quote, a timestamp or a source id does not exist. A silent fallback puts an unsourced claim in front of the family.
+- If the page is translated, keep the second language in its own data file and have a check that lists text with no translation and translations nothing uses.
+- Scans get heavy fast. When one file passes a few tens of megabytes, move the images out and link them rather than inlining.
+- Ask the owner before each update to anything already shared with relatives.
+
+## Showing uncertainty honestly
+
+- Never colour alone for evidence status: it fails for a colourblind relative and prints as grey. Pair it with a label, a pattern or a word.
+- On a map: never pin a place you only know as a region to that region's capital, draw unproven points differently from proven ones, and never draw a straight line as a journey nobody recorded.
+- Never generate an image that imitates a document or a portrait, for any purpose, including a placeholder.
+- Public demo data uses invented families only, never real relatives.
+
+## Drawing confidence
+
+A meter with a word beside it reads better than a percentage, and it cannot pretend to a precision the evidence does not have. Use one bar per grade (A, B, Bf, C, D), filled to the person's **derived** mark, which is the weakest link between them and the subject, not the grade of their own record. Outline the bars for a candidate, hatch them and strike the label through for a disputed person, and mark a contradiction with a sign of its own. Give every meter a text summary a screen reader can read.
+
+A person's page shows the breakdown, not just the verdict: the grade, how many independent sources, how many of those are original records, and the contradictions listed one by one with what each claims, what would resolve it, and whether it is open.
+
+A mystery card carries: the question in one line, its priority, its era and region, **what would unlock it**, where it stands now, and a control for "I have this record" or "I know this". Sort the cards by priority then by generation, and let a relative filter by both. These cards are the part of the page relatives can act on.
+
+## Releasing
+
+- Build the public bundle by **copying an explicit list of approved fields through one function**, never by removing fields from the full record. A whitelist fails safe; a blacklist fails silently.
+- Stamp reviewed text with a hash of itself. Any later edit withholds it until it is reviewed again.
+- Scan the built output for contact details, identifiers and living relatives' names, and have the build fail rather than warn.
+- Block a photograph from publishing until its metadata is stripped.
+- Put a relative's submission (a document, a correction, a new person) in quarantine until someone reviews it. A page that writes straight into the tree is a page that will be vandalised, or worse, politely filled with guesses.
+- Write the living-status check twice, independently, and compare the two. It is the one check whose failure cannot be taken back.
+
+## Short lives
+
+A few sentences about a person, for the page or a gift.
+
+- Write one only for a person whose links down to the subject all hold (`family.py check`). For anyone else, say in the first sentence what is not proven.
+- Every sentence rests on a fact in `tree.json` or an entry in the log. No invented scenes, feelings, talk or weather. Quotation marks are for words in a document.
+- Show the doubt in the sentence: "the register says", "probably, because", "we do not know".
+- What life was like in that town and trade needs its own source.
+- Living people get no life story without their own yes. `references/privacy.md`.
+- Then read it again beside the sources: every name, date, age and relationship.

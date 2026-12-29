@@ -20,9 +20,14 @@ A program can check 2, and part of 1. It cannot check 3 to 5. A clean `check` me
 
 Run this before a record gives a link A or B.
 
+Every link answers two questions. **Does the record say X is the child of Y? And is this X ours, or someone with the same name?** Grade the link by the weaker answer. Most wrong links fail on the second.
+
 **Identity**
-- Two independent details besides the names agree across both records. Two copies of one document are one detail: town, trade, street, age within reason, a witness name, a neighbour, a ship.
+- Two independent details besides the names agree across both records: town, trade, street, age within reason, a witness name, a neighbour, a ship. Count only what stands in both records, never a detail copied from the tree. Two copies of one document are one detail.
+- The candidate did not die as a child, or marry someone else.
+- Two people fit equally well? Connect neither. Write both in `doubts.md`.
 - Namesakes: how many men of that name and era lived in that town? Search the index for the name alone and count. If you cannot say how many there were, the identity is not clear, and the link is C.
+- You can say what would prove the link wrong, and you looked for it. Write it with the link.
 - The record names the parent **as the parent**. A census household that states no relationships names people who lived together, not a family.
 
 **Sequence**
@@ -35,6 +40,7 @@ Run this before a record gives a link A or B.
 **Paper**
 - Was the image opened, or only the index? Index transcriptions carry wrong dates, wrong given names and silently dropped parents.
 - Were the siblings' records read? They name the same parents and catch the wrong-family error.
+- Do two records contradict each other on the parent or the identity? Until that is explained, the link is C at best.
 - Is the only evidence an online tree? Then it is D, however many trees agree: they copy each other.
 
 ## Never reject on a date alone
@@ -65,7 +71,10 @@ The usual finding: almost the entire tree hangs on a handful of links, in the re
 
 ## Reading old handwriting
 
-- Transcribe what is written, not what you expect. Mark unclear letters `[?]` and keep the original spelling in the log alongside the normalised name.
+- Transcribe what is written, not what you expect. Keep the original spelling in the log alongside the normalised name.
+- **Never fill in a word you cannot read.** Mark it in the line: `[?]` one letter, `[?Kempen]` a doubtful word, `[Kampen|Kempen]` two readings, `[illegible]` nothing. A likely surname or village is the easiest thing to invent.
+- **A name, place or date with an open mark cannot carry an A or B link.** Give it to the owner: `scripts/readings.py add`, then `sheet`. The page shows the word enlarged and its whole line, and asks what they read before it shows your readings. Record the answer with `settle` and the reader's name. "Illegible" is a good answer.
+- For a table, cut out the entry with the column headings and one row on each side. A row read alone slips into its neighbour.
 - Learn the scribe's own letterforms from the same page: find a word you are sure of and compare letters against it.
 - Latin abbreviations, local month names, and double-dating at new year all mislead; so do pre-printed forms where the clerk wrote in a different column than expected.
 - Record the archive, film, book, page and act number at the moment you read it. Reconstructing a citation later is expensive and often impossible.
@@ -85,9 +94,14 @@ Grade **per claim, not per record**. One record can be strong evidence for a dat
 
 - A **blank parent field** is not "unknown" and not a denial. Record it as blank.
 - A **patronymic or a surname** is a hypothesis about a father's name, never a named parent. Do not create a person from it.
+- **The birth record names no father**, and a man is named only later: C at best, until an independent record supports him. A later husband may not be the father, and a later wife may not be the mother of the older children.
+- **The line reaches a noble, a king or a celebrity.** Stop and attack it link by link, from the subject up. Never start from a famous person and work down.
+- **A clan book or a recorded oral genealogy** is an authored source: B at most for the generations close to when it was made, C for the older ones.
 - A guardian, a later marriage, or a shared household does not establish parentage. Record the tie as the record states it: birth, adoptive, step, guardian, household.
 - **Children are named after children who died.** Before accepting that two records are one person, search the death register for the birth year and the two years after it.
 - For siblings, prove **each** shared parent. Compute cousin terms from the chain of parent-child links, never from ages or from position on a chart.
+- **Brothers and sisters registered in one year** are more often a late registration of the whole family than twins. Look for the real dates elsewhere.
+- **Death papers made by the Nazi authorities** can give a false date or cause. Look for a source that does not come from them.
 - Two records whose implied birth years are more than about ten years apart are usually two people, but a gap alone proves nothing either way.
 - **Before searching, predict which result would favour which candidate.** A trait both candidates share favours neither, however satisfying it feels.
 - Do not trust a site's own match score, confidence bar, or "47 researchers agree".
@@ -105,11 +119,15 @@ Watch for: Julian against Gregorian, feast days used as dates, Latin `7br`–`10
 
 ## Corrections
 
+**You do not correct an original record.** It says what it says. When it disagrees with other records, keep its words, write the conflict in `doubts.md` with both versions, and say which is stronger and why. An explanation that fits everything is still a guess until a record supports it. For a public tree, give the owner the evidence. They decide whether to write to its author.
+
 A correction keeps both readings, with the date and the reason, and then **re-checks every person, search and export that depended on the old one**. A later amendment written on a record is part of that record, not a second source.
 
 ## When you may call a line proven, and when you may call it dead
 
-A **link** is proven at A or B. A **line** is finished when every relevant record type has been searched or logged as lost, closed or not filmed, and at least two record types created by different authorities agree. These are different claims: a proven link can sit on a line nobody has finished.
+A **link** is proven at A or B. A **line** is finished when every relevant record type has been searched or logged as lost, closed or not filmed, and at least two record types created by different authorities agree. These are different claims: a proven link can sit on a line nobody has finished. The test of a finished line: you can name the exact record that would take it further, and say why you cannot read it now. It is lost, closed, not online, or waiting for the owner.
+
+When the work stops, tell the owner: how many generations and people are proven and who is the oldest; what was disproved; the best stories, each with its source; and the next five steps, the likeliest first.
 
 **Dead end** needs at least five materially different avenues tried, not the same search five ways. Until then the status is "unknown", not "dead end". And say which you did: stopped because the search was complete, or stopped because of cost and time.
 

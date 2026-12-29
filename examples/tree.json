@@ -5,66 +5,31 @@
   "S2": {"title": "Marriage index, Bodrogfalva", "seen": "index", "link": "https://example.org/index/7"},
   "S5": {"title": "Dana's birth certificate", "seen": "image", "held_by": "Dana"},
   "S3": {"title": "Letter from Aunt Nora", "seen": "told", "held_by": "the family"},
-  "S4": {"title": "An online tree", "seen": "compiled", "link": "https://example.org/tree"},
-  "S6": {"title": "Clara Weston's birth certificate", "seen": "image", "held_by": "Dana"},
-  "S7": {"title": "Marriage register, Whitby, 1931, entry 88", "seen": "image", "link": "https://example.org/whitby/88"},
-  "S8": {"title": "Parish register transcript, York", "seen": "index", "link": "https://example.org/york/1874"},
-  "S9": {"title": "Marriage act 17, Bodrogfalva", "seen": "image", "link": "https://example.org/film/2/17"},
-  "S10": {"title": "1901 census page, Whitby", "seen": "image", "link": "https://example.org/census/1901"}
+  "S4": {"title": "An online tree", "seen": "compiled", "link": "https://example.org/tree"}
  },
- "places": {
-  "Bodrogfalva": {"at": [48.2, 21.4], "region": true},
-  "Miskolc": {"at": [48.1, 20.78]},
-  "Leeds": {"at": [53.8, -1.55]},
-  "Whitby": {"at": [54.49, -0.61]},
-  "York": {"at": [53.96, -1.08]}
- },
+ "places": {"Bodrogfalva": [48.29, 21.44]},
  "people": [
   {"id": "P1", "name": "Dana Almasi", "surname": "Almasi", "status": "living", "sex": "f", "facts": []},
   {"id": "P2", "name": "Peter Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
    {"type": "birth", "date": "1931", "place": "Bodrogfalva", "mark": "f", "source": "S3"},
-   {"type": "immigration", "date": "1956", "place": "Leeds", "mark": "f", "source": "S3"},
-   {"type": "death", "date": "2004-02-11", "mark": "f", "source": "S3", "place": "Leeds"}]},
-  {"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "names": ["Mór Almási"], "facts": [
-   {"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"},
-   {"type": "marriage", "date": "1911-06-18", "place": "Miskolc", "with": "P4", "mark": "d", "source": "S9"}]},
+   {"type": "death", "date": "2004-02-11", "mark": "f", "source": "S3"}]},
+  {"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
+   {"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]},
   {"id": "P4", "name": "Vilma Varga", "surname": "Varga", "status": "dead", "sex": "f", "facts": [
    {"type": "birth", "date": "about 1889", "mark": "d", "source": "S2"}]},
   {"id": "P5", "name": "Jakab Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
    {"type": "birth", "date": "1850", "mark": "d", "source": "S2"}]},
   {"id": "P6", "name": "Simon Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1822", "mark": "g"}]},
-  {"id": "P7", "name": "Clara Weston", "surname": "Weston", "status": "dead", "sex": "f", "facts": [
-   {"type": "birth", "date": "1934-09-02", "place": "Leeds", "mark": "d", "source": "S6"},
-   {"type": "death", "date": "2011", "place": "Leeds", "mark": "f", "source": "S3"}]},
-  {"id": "P8", "name": "Harold Weston", "surname": "Weston", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1902", "place": "Whitby", "mark": "d", "source": "S10"},
-   {"type": "marriage", "date": "1931-04-11", "place": "Whitby", "mark": "d", "source": "S7", "with": "P9"},
-   {"type": "death", "date": "1979", "place": "Leeds", "mark": "f", "source": "S3"}]},
-  {"id": "P9", "name": "Edith Marsh", "surname": "Marsh", "status": "dead", "sex": "f", "facts": [
-   {"type": "birth", "date": "1906", "place": "York", "mark": "d", "source": "S8"},
-   {"type": "death", "date": "1988", "place": "Leeds", "mark": "f", "source": "S3"}]},
-  {"id": "P10", "name": "Joseph Weston", "surname": "Weston", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1871", "place": "Whitby", "mark": "d", "source": "S10"}]},
-  {"id": "P11", "name": "Alice Rudd", "surname": "Rudd", "status": "dead", "sex": "f", "facts": [
-   {"type": "birth", "date": "about 1876", "place": "Whitby", "mark": "d", "source": "S10"}]},
-  {"id": "P12", "name": "Thomas Marsh", "surname": "Marsh", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1874", "place": "York", "mark": "d", "source": "S8"}]},
-  {"id": "P13", "name": "George Weston", "surname": "Weston", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "about 1840", "place": "Whitby", "mark": "d", "source": "S10"}]}
+   {"type": "birth", "date": "1822", "mark": "g"}]}
  ],
  "links": [
   {"child": "P1", "parent": "P2", "kind": "birth", "grade": "A", "why": "Her birth certificate names him", "sources": ["S5"]},
-  {"child": "P2", "parent": "P3", "kind": "birth", "grade": "Bf", "why": "Peter named his own father", "sources": ["S3"], "settles": "Peter's birth or marriage record"},
-  {"child": "P2", "parent": "P4", "kind": "birth", "grade": "Bf", "why": "Peter named his own mother", "sources": ["S3"], "settles": "Peter's birth or marriage record"},
+  {"child": "P2", "parent": "P3", "kind": "birth", "grade": "Bf", "why": "Peter named his own father", "sources": ["S3"],
+   "settles": "Peter's birth or marriage record"},
+  {"child": "P2", "parent": "P4", "kind": "birth", "grade": "Bf", "why": "Peter named his own mother", "sources": ["S3"],
+   "settles": "Peter's birth or marriage record"},
   {"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Birth act 41 names the father", "sources": ["S1"]},
-  {"child": "P5", "parent": "P6", "kind": "birth", "grade": "D", "why": "One online tree, no source", "sources": ["S4"], "settles": "Jakab's marriage act"},
-  {"child": "P1", "parent": "P7", "kind": "birth", "grade": "A", "why": "Her birth certificate names her", "sources": ["S5"]},
-  {"child": "P7", "parent": "P8", "kind": "birth", "grade": "A", "why": "Birth certificate names the father", "sources": ["S6"]},
-  {"child": "P7", "parent": "P9", "kind": "birth", "grade": "A", "why": "Birth certificate names the mother", "sources": ["S6"]},
-  {"child": "P8", "parent": "P10", "kind": "birth", "grade": "A", "why": "Marriage entry names his father and trade, and the 1901 census agrees", "sources": ["S7", "S10"]},
-  {"child": "P8", "parent": "P11", "kind": "birth", "grade": "C", "why": "Wife of Joseph in 1901. No record names her as the mother", "sources": ["S10"], "settles": "Harold's birth certificate"},
-  {"child": "P9", "parent": "P12", "kind": "birth", "grade": "B", "why": "Transcript of her baptism names him", "sources": ["S8"]},
-  {"child": "P10", "parent": "P13", "kind": "birth", "grade": "C", "why": "Same street and trade in 1871. Two George Westons lived there", "sources": ["S10"], "settles": "Joseph's marriage entry"}
+  {"child": "P5", "parent": "P6", "kind": "birth", "grade": "D", "why": "One online tree, no source", "sources": ["S4"],
+   "settles": "Jakab's marriage act"}
  ]
 }
