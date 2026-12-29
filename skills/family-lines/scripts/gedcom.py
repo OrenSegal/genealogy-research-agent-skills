@@ -7,9 +7,8 @@ import re
 
 MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
 TAGS = {"birth": "BIRT", "baptism": "BAPM", "death": "DEAT", "burial": "BURI", "immigration": "IMMI",
-        "naturalisation": "NATU", "census": "CENS"}
-FACTS = {v: k for k, v in TAGS.items()} | {"CHR": "baptism", "CREM": "burial", "EMIG": "emigration",
-                                           "RESI": "home", "OCCU": "work"}
+        "naturalisation": "NATU", "census": "CENS", "emigration": "EMIG", "home": "RESI"}
+FACTS = {v: k for k, v in TAGS.items()} | {"CHR": "baptism", "CREM": "burial", "OCCU": "work"}
 NEAR = {"before": "BEF", "after": "AFT", "about": "ABT"}
 WORDS = {v: k for k, v in NEAR.items()} | {"EST": "about", "CAL": "about"}
 PEDIGREE = {"adopted": "adoptive", "foster": "guardian", "step": "step", "sealing": None}
@@ -35,11 +34,23 @@ def clean(text):
     return " ".join(str(text).split()).replace("@", "@@")
 
 
-def write(tree, marks):
-    """The shared copy as GEDCOM 5.5.1, and how many links it has no word for. marks: what d, f and g stand for."""
+def long(level, tag, text):
+    """A text that may pass the 255 letters a line can hold. No piece may end in a space or halfway through @@."""
+    text, out = clean(text), []
+    while len(text) > 200:
+        n = next((n for n in range(200, 100, -1) if " " not in text[n - 1:n + 1] and "@" not in text[n - 1:n + 1]), 200)
+        out, text = out + [text[:n]], text[n:]
+    return [f"{level if not n else level + 1} {tag if not n else 'CONC'} {piece}" for n, piece in enumerate(out + [text])]
+
+
+def write(tree, marks, everyone=False):
+    """The shared copy as GEDCOM 5.5.1, and how many links it has no word for. marks: what d, f and g stand for.
+    An event of several people is written on each of them, with the others in a note: GEDCOM has no shared event."""
     out = ["0 HEAD", "1 SOUR family-lines", "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8",
-           "1 SUBM @U1@", "0 @U1@ SUBM", "1 NAME Not stated"]
+           "1 SUBM @U1@", *(["1 NOTE PRIVATE. Living people are in this file."] if everyone else []), "0 @U1@ SUBM", "1 NAME Not stated"]
     ref = {p["id"]: f"@I{n}@" for n, p in enumerate(tree["people"], 1)}
+    called, cited = {p["id"]: p["name"] for p in tree["people"]}, {s: f"@S{n}@" for n, s in enumerate(tree.get("sources", {}), 1)}
+    why = {(x["child"], x["parent"]): x for x in tree["links"] if x.get("why")}
     sex = {p["id"]: p.get("sex") for p in tree["people"]}
     above = collections.defaultdict(dict)
     for x in tree["links"]:
@@ -52,26 +63,31 @@ def write(tree, marks):
                 families[pair][0].setdefault(p["id"], PEDI[kind])
         for f in p.get("facts", []):
             if f["type"] == "marriage" and f.get("with"):
-                families[tuple(sorted((p["id"], f["with"])))][1][f.get("date"), f.get("place"), f["mark"]] = 1
+                families[tuple(sorted((p["id"], f["with"])))][1][f.get("date"), f.get("place"), f["mark"], f.get("source")] = 1
     mine = collections.defaultdict(list)  # the family lines of each person
     for n, (pair, (children, _)) in enumerate(families.items(), 1):
         for i, pedigree in children.items():
             mine[i] += [f"1 FAMC @F{n}@"] + ([f"2 PEDI {pedigree}"] if pedigree else [])
+            for x in filter(None, (why.get((i, k)) for k in pair)):
+                mine[i] += long(2, "NOTE", f"{called[x['parent']]}: grade {x['grade']}. {x['why']}")
+                mine[i] += [f"1 SOUR {cited[s]}" for s in x.get("sources", []) if s in cited]
         for i in pair:
             mine[i].append(f"1 FAMS @F{n}@")
 
-    def event(rows, date, place, mark):
-        return rows + ([f"2 DATE {date_out(date)}"] if date else []) + ([f"2 PLAC {clean(place)}"] if place else []) + [f"2 NOTE {marks[mark]}"]
+    def event(rows, date, place, mark, source=None, among=()):
+        return rows + ([f"2 DATE {date_out(date)}"] if date else []) + ([f"2 PLAC {clean(place)}"] if place else []) + [f"2 NOTE {marks[mark]}"] \
+            + (long(2, "NOTE", "Together with " + ", ".join(called[i] for i in among)) if among else []) + ([f"2 SOUR {cited[source]}"] if source in cited else [])
 
     for p in tree["people"]:
         name, last = clean(p["name"]), clean(p.get("surname") or "")
         out += [f"0 {ref[p['id']]} INDI", f"1 NAME {name.replace(last, f'/{last}/', 1) if last else name}"]
-        out += [f"1 NAME {clean(n)}" for n in p.get("names", [])]
+        out += [f"1 NAME {clean(n)}" for n in [*p.get("names", []), *filter(None, [p.get("name_he")])]]
         out += [f"1 SEX {p['sex'].upper()}"] if p.get("sex") else []
         for f in p.get("facts", []):
             if not (f["type"] == "marriage" and f.get("with")):
                 tag = TAGS.get(f["type"])
-                out += event([f"1 {tag}"] if tag else ["1 EVEN", f"2 TYPE {clean(f['type'])}"], f.get("date"), f.get("place"), f["mark"])
+                out += event([f"1 {tag}"] if tag else ["1 EVEN", f"2 TYPE {clean(f['type'])}"], f.get("date"), f.get("place"), f["mark"], f.get("source"), f.get("among", ()))
+        out += [f"1 NOTE Details held back: {p['withheld']}"] if p.get("withheld") else []
         out += mine[p["id"]]
     for n, (pair, (children, weddings)) in enumerate(families.items(), 1):
         out.append(f"0 @F{n}@ FAM")
@@ -79,8 +95,12 @@ def write(tree, marks):
         if len(roles) == 2 and roles[0] == roles[1]:
             roles = ["HUSB", "WIFE"]
         out += [f"1 {r} {ref[i]}" for r, i in zip(roles, pair)] + [f"1 CHIL {ref[i]}" for i in children]
-        for date, place, mark in weddings:
-            out += event(["1 MARR"], date, place, mark)
+        for date, place, mark, source in weddings:
+            out += event(["1 MARR"], date, place, mark, source)
+    for s, i in cited.items():
+        row = tree["sources"][s]
+        out += [f"0 {i} SOUR", *long(1, "TITL", row.get("title") or s)]
+        out += [x for k in ("link", "held_by") if row.get(k) for x in long(1, "NOTE", f"{k.replace('_', ' ').capitalize()}: {row[k]}")]
     return "\n".join(out + ["0 TRLR", ""]), sum(x["kind"] not in PEDI for x in tree["links"])
 
 
