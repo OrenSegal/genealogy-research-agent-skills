@@ -16,8 +16,10 @@ tree.classList.remove('new');let out='',edge=1;const add=(c,g,a,b,q)=>{if(b>102.
 const walk=(id,g,a,b)=>{const u=UP[id]||[],one=g===1&&u.filter(Boolean).length===1;u.forEach((c,i)=>{const m=(a+b)/2,x=i&&!one?m:a,y=i||one?b:m;if(c&&g<7){walk(c,g+1,x,y);add(c,g,x,y,colOf(c))}})};
 const leaf=id=>Math.max(1,kids(id).reduce((n,k)=>n+leaf(k),0)),fall=(id,g,a,b,q)=>{const k=kids(id),n=leaf(id);let x=a;if(g<7)k.forEach((c,i)=>{const y=x+(b-a)*leaf(c)/n,h=q||(k.length>1?HUE[i%7]:'');fall(c,g+1,x,y,h);add(c,g,x,y,h||colOf(id));x=y})};
 (dir==='down'?fall:walk)(eye,1,-103,103);
-const half=(id,s,q)=>btn(id,'',`--q:${q};--m:100%`,`<path d="M0 -54A54 54 0 0 ${s>0?1:0} 0 54Z"/><text x="${s*26}" y="6" font-size="${name1(id).length>6?13:18}">${name1(id)}</text>`);
-const one=eye==='c'?START[0]:eye,two=eye==='c'&&START[1]?START:dir==='down'&&wed(eye).length===1?[eye,wed(eye)[0]]:0,mid=two?half(two[0],-flip,colOf(two[0]))+half(two[1],flip,colOf(two[1])).replace('--m:100%',colOf(two[0])===colOf(two[1])?'--m:74%':'--m:100%'):btn(one,'',`--q:${colOf(one)};--m:100%`,`<path d="M0 -54A54 54 0 1 1 0 54A54 54 0 1 1 0 -54Z"/><text x="0" y="7" font-size="${name1(one).length>6?17:23}">${name1(one)}</text>`);
+// no room in the middle, so the flags of that person go under the disc
+const under=(id,x)=>$p(id).mv?`<g transform="translate(${x} 78)">${$p(id).mv()}</g>`:'';
+const half=(id,s,q)=>btn(id,'',`--q:${q};--m:100%`,`<path d="M0 -54A54 54 0 0 ${s>0?1:0} 0 54Z"/><text x="${s*26}" y="6" font-size="${name1(id).length>6?13:18}">${name1(id)}</text>${under(id,s*48)}`);
+const one=eye==='c'?START[0]:eye,two=eye==='c'&&START[1]?START:dir==='down'&&wed(eye).length===1?[eye,wed(eye)[0]]:0,mid=two?half(two[0],-flip,colOf(two[0]))+half(two[1],flip,colOf(two[1])).replace('--m:100%',colOf(two[0])===colOf(two[1])?'--m:74%':'--m:100%'):btn(one,'',`--q:${colOf(one)};--m:100%`,`<path d="M0 -54A54 54 0 1 1 0 54A54 54 0 1 1 0 -54Z"/><text x="0" y="7" font-size="${name1(one).length>6?17:23}">${name1(one)}</text>${under(one,0)}`);
 const gens=RING[dir].slice(0,edge).map((t,i)=>{const[x,y]=pt((R[i]+R[i+1])/2,105.5*flip).split(' ');return`<text class="gen" transform="translate(${x} ${+y+9}) rotate(${13*flip})">${T(t)}</text>`}).join('');
 tree.innerHTML=`<svg viewBox="-545 -580 1090 706"><g>${out}${mid}${gens}</g></svg>`;
 // the drawing area fits the cells that this fan has
@@ -64,7 +66,7 @@ document.querySelector('.pill').addEventListener('click',()=>{if(!$('who').hidde
 const drawTime=()=>$('tl').innerHTML=EV.map(([a,b,s,k])=>`<li><b>${T(a)}</b><div>${T(b)}<small>${T(s)}</small></div><span>${tag(k)}</span></li>`).join('');
 // A move from one country to another: the two flags of that time, in the reading direction
 const MOVES=F.moves||{},FLAGS=F.flags||{},flag=(c,x='')=>`<svg class="flag" ${x} viewBox="0 0 24 16" aria-hidden="true">${FLAGS[c][1]}<path class="rim" d="M0 0h24v16H0z"/></svg>`;
-const moveArt=([a,b,,k])=>{const s=lang==='he'?-1:1,at=x=>`x="${s*x-10.5}" y="-7" width="21" height="14"`;return`<g class="mv ${k}">${flag(a,at(-17))}<path class="to" d="M${-4*s} 0h${7*s}m${-3*s} -3l${3*s} 3l${-3*s} 3"/>${flag(b,at(17))}</g>`};
+const moveArt=([a,b,,k])=>{const s=lang==='he'?-1:1,at=x=>`x="${s*x-15}" y="-10" width="30" height="20"`;return`<g class="mv ${k}">${flag(a,at(-23))}<path class="to" d="M${-4*s} 0h${7*s}m${-3*s} -3l${3*s} 3l${-3*s} 3"/>${flag(b,at(23))}</g>`};
 const moveFact=([a,b,y,k])=>{const side=(c,x='')=>`<span>${flag(c)} ${T(FLAGS[c][0])}${x}</span>`;return`<div class="fact"><b>${T('Move to another country')}</b><div class="moved">${side(a)}<span>${lang==='he'?'←':'→'}</span>${side(b,y?`, ${T(y)}`:'')} ${tag(k)}</div></div>`};
 P.forEach(p=>{if(MOVES[p.id])p.mv=()=>moveArt(MOVES[p.id])});
 
@@ -149,17 +151,21 @@ $('tools').innerHTML=`<input class="find" type="search" list="people" autocomple
 // The chart of relatives: a column for each line, a row for each generation
 const NAME={'1,1':'Brothers and sisters','1,2':'Nephews and nieces','1,3':'Grandchildren of brothers and sisters','2,1':'Uncles and aunts','2,2':'First cousins','2,3':'Children of first cousins','2,4':'Grandchildren of first cousins','3,1':'Brothers and sisters of the grandparents','3,2':'First cousins of the parents','3,3':'Second cousins','3,4':'Children of second cousins','4,1':'Brothers and sisters of the great-grandparents','4,2':'First cousins of the grandparents','4,3':'Second cousins of the parents','4,4':'Third cousins'},
 FAR='More distant relatives',UPN=['','Parents','Grandparents','Great-grandparents','Earlier generations'],DNN=['','Children','Grandchildren','Great-grandchildren','Later generations'];
+let group='';
+const openGroup=k=>{const box=$('kinchart'),K=[...box.querySelectorAll('[data-kc]')],b=K.find(b=>b.dataset.kc===k)||K.find(b=>b.dataset.kc.startsWith('2,2,'))||K[0];K.forEach(x=>x.setAttribute('aria-expanded',x===b));box.querySelectorAll('.kp').forEach(p=>p.hidden=p.dataset.k!==b?.dataset.kc)};
 const drawCircle=()=>{const C=new Map;let n=0;P.forEach(p=>{if(p.id===me)return;const r=relate(me,p.id);if(!r||r.top<0)return;n++;const u=r.top,d=r.ids.length-1-u,side=u>1&&d?UP[me].indexOf(r.ids[1]):-1,g=clip(u-d,-4,4),k=[side,side<0?0:Math.min(u,5),g,d?u:0,Math.min(d,5)].join(),c=C.get(k)||{side,u,d,g,ids:[]};c.ids.push(p.id);C.set(k,c)});
 const L=[...C.values()],col=s=>[...new Set(L.filter(c=>c.side===s).map(c=>c.u))].sort((a,b)=>a-b),A=col(0).reverse(),B=col(1),G=[...new Set([0,...L.map(c=>c.g)])].sort((a,b)=>b-a),mid=A.length+1;
 const face=(i,small,direct)=>`<div class="k1"><button class="k" data-id="${i}" data-go="${i}">${small?'':av(i)}<span><b>${short($p(i))}</b><small>${T($p(i).y)}</small></span></button>${(direct?[]:wed(i)).map(w=>`<button class="k2" data-go="${w}">+ ${short($p(w))}</button>`).join('')}</div>`;
-const box=c=>{const dist=c.side<0?0:c.side?B.indexOf(c.u)+1:A.length-A.indexOf(c.u),t=c.side<0&&!c.d?UPN[c.g]:!c.u?DNN[-c.g]:NAME[[c.u,c.d]]||FAR;
-return`<section data-k="${[c.u,c.d,c.side]}" class="kc${c.side<0?'':c.d>1?' down':' out'}${c.side?'':' dad'}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])};--n:${dist};--o:${c.u+c.d}"><h3>${T(t)} <span>${c.ids.length}</span></h3>${c.side<0?'':`<p>${T('Through')} ${short($p(UP[me][c.side]))}</p>`}<div class="${c.ids.length>5&&Math.abs(c.g)<4?'many':''}">${Math.abs(c.g)>3&&!(c.side+1)?`<button class="btn" data-eye="${me}" data-dir="${c.g>0?'up':'down'}">${T('Show in the fan')}</button>`:c.ids.map(i=>face(i,c.ids.length>5,c.side<0&&!c.d)).join('')}</div></section>`};
+const key=c=>[c.u,c.d,c.side].join(),name=c=>T(c.side<0&&!c.d?UPN[c.g]:!c.u?DNN[-c.g]:NAME[[c.u,c.d]]||FAR),by=c=>c.side<0?'':`<small>${T('Through')} ${short($p(UP[me][c.side]))}</small>`;
+const box=c=>{const dist=c.side<0?0:c.side?B.indexOf(c.u)+1:A.length-A.indexOf(c.u);
+return`<button data-kc="${key(c)}" class="kc${c.side<0?'':c.d>1?' down':' out'}${c.side?'':' dad'}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])};--n:${dist};--o:${c.u+c.d}"><b>${name(c)} <span>${c.ids.length}</span></b>${by(c)}</button>`};
+const people=c=>`<section class="kp" data-k="${key(c)}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])}" hidden><h3>${name(c)} <span>${c.ids.length}</span></h3>${by(c)}<div>${c.ids.map(i=>face(i,0,c.side<0&&!c.d)).join('')}</div>${Math.abs(c.g)>3&&c.side<0?`<button class="btn" data-eye="${me}" data-dir="${c.g>0?'up':'down'}">${T('Show in the fan')}</button>`:''}</section>`;
+const loose=!!F.loose&&!LOOSE.includes(me)&&((relate(me,F.loose.of)?.top??-1)>=0||me===F.loose.of);
 const cell=(x,y,h,o)=>`<div class="kd" style="grid-column:${x};grid-row:${y};order:${o}">${h}</div>`;
 $('kinchart').innerHTML=`<div class="eyes"><label>${T('Start from')} <select data-pick="me">${byName(P).map(p=>`<option value="${p.id}"${p.id===me?' selected':''}>${nam(p)}, ${T(p.y)}</option>`).join('')}</select></label>${(F.circle||[...START,...UP.c.filter(Boolean)]).map(i=>`<button data-me="${i}" aria-pressed="${i===me}">${av(i)}<span>${short($p(i)).split(' ')[0]}</span></button>`).join('')}<em>${T('Blood relatives in the tree:')} ${n}</em></div>
 <div class="ks" style="--cols:${A.map(()=>'minmax(0,1fr) ').join('')}minmax(0,1.25fr)${B.map(()=>' minmax(0,1fr)').join('')}">${G.map((g,y)=>{const at=(s,u)=>L.filter(c=>c.g===g&&c.side===s&&(s<0||c.u===u)).sort((a,b)=>a.d-b.d);
-const M=at(-1),m=(g?'':`<section class="kc me" style="--q:${colOf(me)};--t:${inkOn(colOf(me))}">${av(me,'big')}<h3>${short($p(me))}</h3><p>${T($p(me).y)}</p></section>`)+M.map(box).join('');
-return[...A.map((u,x)=>[0,u,x+1]),...B.map((u,x)=>[1,u,mid+x+1])].map(([s,u,x])=>{const c=at(s,u);return c.length?cell(x,y+1,c.map(box).join(''),c[0].u+c[0].d):''}).join('')+(m?cell(mid,y+1,m,g?Math.min(...M.map(c=>c.u+c.d)):0):'')}).join('')}</div>${!F.loose||LOOSE.includes(me)||(relate(me,F.loose.of)?.top??-1)<0&&me!==F.loose.of?'':`<section class="kc loose" style="--q:var(--line)"><h3>${T(F.loose.title)} <span>${LOOSE.length}</span></h3><div>${LOOSE.map(i=>face(i,0,1)).join('')}</div></section>`}${L.length?'':`<p>${T('The tree does not show relatives of this person yet.')}</p>`}`};
-const trail=id=>{const r=id&&relate(me,id),box=$('kinchart');box.classList.toggle('lit',!!r);box.querySelectorAll('.k').forEach(b=>b.classList.toggle('hot',!!r&&r.ids.includes(b.dataset.id)))};
+const M=at(-1),m=(g?'':`<div class="kc me" style="--q:${colOf(me)};--t:${inkOn(colOf(me))}"><b>${short($p(me))}</b></div>`)+M.map(box).join('');
+return[...A.map((u,x)=>[0,u,x+1]),...B.map((u,x)=>[1,u,mid+x+1])].map(([s,u,x])=>{const c=at(s,u);return c.length?cell(x,y+1,c.map(box).join(''),c[0].u+c[0].d):''}).join('')+(m?cell(mid,y+1,m,g?Math.min(...M.map(c=>c.u+c.d)):0):'')}).join('')}</div>${loose?`<button data-kc="loose" class="kc loose" style="--q:var(--line)"><b>${T(F.loose.title)} <span>${LOOSE.length}</span></b></button>`:''}${L.map(people).join('')}${loose?`<section class="kp loose" data-k="loose" style="--q:var(--line)" hidden><h3>${T(F.loose.title)} <span>${LOOSE.length}</span></h3><div>${LOOSE.map(i=>face(i,0,1)).join('')}</div></section>`:''}${L.length?'':`<p>${T('The tree does not show relatives of this person yet.')}</p>`}`;openGroup(group)};
 
 // One year for the whole page
 const tale=y=>{const L=EV.filter(e=>yrs(e[0])[0]<=y),m=Math.max(...L.map(e=>yrs(e[0])[0]));return L.filter(e=>yrs(e[0])[0]===m)};
@@ -190,10 +196,13 @@ const relate=(a,b)=>{const A=climb(a),B=climb(b);let best=null;for(const[i,w]of 
 if(best){const u=best.up.length-1,d=best.down.length-1,k=[u,d].sort((x,y)=>x-y).join(),half=u===1&&d===1&&parentsOf(a).length>1&&parentsOf(b).length>1&&parentsOf(a).filter(x=>parentsOf(b).includes(x)).length<2;
 return{t:half?'Half-brothers or half-sisters':KIN[k]||(!u||!d?'Direct line':'Related by blood'),top:u,ids:[...best.up,...best.down.slice(0,-1).reverse()]}}
 const m=new Map([[a,[a]]]);for(const[i,w]of m){if(i===b)return{t:w.length===2?'Husband and wife':'Related through a marriage',top:-1,ids:w};
-for(const x of[...parentsOf(i),...FAM.filter(f=>f[0]===i||f[1]===i).flatMap(f=>[f[0],f[1],...f[2]])])if(x&&$p(x)&&!m.has(x))m.set(x,[...w,x])}return null};
+for(const x of[...parentsOf(i),...FAM.filter(f=>f[0]===i||f[1]===i).flatMap(f=>[f[0],f[1],...f[2]])])if(x&&$p(x)&&!m.has(x))m.set(x,[...w,x])
+for(const p of parentsOf(i))for(const x of kids(p))if(!m.has(x))m.set(x,[...w,p,x])}return null};
+// A parent, a child, a brother or sister, and a marriage are one degree each. So up to a shared parent and down again is one step, not two
+const degree=ids=>ids.slice(1).filter((x,i)=>!(i&&parentsOf(ids[i-1]).includes(ids[i])&&parentsOf(x).includes(ids[i]))).length;
 const drawPair=()=>{const[a,b]=pair,r=a!==b&&relate(a,b),box=$('chain');if(!r){box.innerHTML=`<p style="margin-top:16px">${T(a===b?'Select two different people.':'The tree does not show a link between them yet.')}</p>`;return}
 let h=0;const L=[0],E=[];r.ids.slice(1).forEach((x,i)=>{const y=r.ids[i],up=parentsOf(y).includes(x),dn=parentsOf(x).includes(y);h+=up?1:dn?-1:0;L.push(h);E.push(up?['child of',GR[y]?.[x]]:dn?['parent of',GR[x]?.[y]]:['married to'])});const lo=Math.min(...L),hi=Math.max(...L)-lo;
-box.innerHTML=`<p class="verdict">${T(r.t)}</p><ol class="chain" style="--top:${hi}">${r.ids.map((x,i)=>`<li style="--h:${L[i]-lo};--n:${i}">${i?`<span>${T(E[i-1][0])}${E[i-1][1]==='g'?'<br>'+tag('g'):''}</span>`:''}${card(x,i===r.top?' top':'')}</li>`).join('')}</ol>`};
+box.innerHTML=`<p class="verdict">${T(r.t)}</p><p class="deg"><b>${T('Degree of relation:')} ${degree(r.ids)}</b> <small>${T('A parent, a child, a brother or sister, or a marriage is one degree.')}</small></p><ol class="chain" style="--top:${hi}">${r.ids.map((x,i)=>`<li style="--h:${L[i]-lo};--n:${i}">${i?`<span>${T(E[i-1][0])}${E[i-1][1]==='g'?'<br>'+tag('g'):''}</span>`:''}${card(x,i===r.top?' top':'')}</li>`).join('')}</ol>`};
 const drawKinship=()=>{const o=k=>[...P].sort((a,b)=>nam(a).localeCompare(nam(b),lang)).map(p=>`<option value="${p.id}"${p.id===k?' selected':''}>${nam(p)}, ${T(p.y)}</option>`).join('');
 [...Object.values(KIN),'Half-brothers or half-sisters','Direct line','Related by blood','Husband and wife','Related through a marriage','Select two different people.','The tree does not show a link between them yet.','parent of','child of','married to'].forEach(T);
 $('kinship').innerHTML=`<div>${pair.map((k,i)=>`<select data-pair="${i}" aria-label="${T(i?'Second person':'First person')}">${o(k)}</select>`).join('')}</div><div id="chain"></div>`;drawPair()};
@@ -283,6 +292,7 @@ const jump=id=>{const p=$p(id);if(p)pickPerson(id)};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(b.matches('.play'))play();else if(b.matches('.go2'))ride();else if(b.matches('.all')){halt();setYear(null)}else if(d.lens){lens=d.lens;paint()}else if(d.br)openBr(d.br);
 else if(d.dir){if(d.eye){from=null;if(b.closest('#who'))close();setEye(d.eye,d.dir);$('tree-top').scrollIntoView()}else setEye(eye,d.dir)}else if(d.eye)setEye(d.eye);
+else if(d.kc){openGroup(group=d.kc);$('kinchart').querySelector('.kp:not([hidden])').scrollIntoView({block:'nearest',behavior:calm?'auto':'smooth'})}
 else if(d.me){me=d.me;if(b.closest('#who')){from=null;close();$('circle').scrollIntoView()}drawCircle()}
 else if(d.scope){scope=d.scope;drawLife()}else if(d.order){order=d.order;drawLife()}else if(d.year){halt();setYear(+d.year)}else if(d.tale){halt();const n=d.tale>0?STEPS.find(y=>y>(year??0)):STEPS.findLast(y=>y<Math.max(...tale(year).map(e=>yrs(e[0])[0])));if(n){setYear(n);document.querySelector(`[data-tale="${d.tale}"]`).focus({preventScroll:true})}}
 else if(d.trip){rest();spot='';goStep(d.trip,0)}else if(d.hop){rest();goStep(trip,stop+ +d.hop)}else if(d.mz!==undefined)glide(+d.mz?zoomMap(+d.mz):(trip<0?(spot='',drawWays(),frame()):box(TRIP[trip][1].map(s=>PL[s[0]][1]),9)));
@@ -295,7 +305,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.f
 // One small label for the marks on the bars
 {const tip=$('tip'),on=e=>{const b=e.target.closest?.('[data-tip]');tip.hidden=!b;if(!b)return;tip.textContent=b.dataset.tip;const r=b.getBoundingClientRect(),w=tip.offsetWidth;tip.style.left=clip(r.x+r.width/2-w/2,8,innerWidth-w-8)+'px';tip.style.top=(r.y-tip.offsetHeight-6<8?r.bottom+6:r.y-tip.offsetHeight-6)+'px'};
 document.addEventListener('pointerover',on);document.addEventListener('focusin',on);addEventListener('scroll',()=>tip.hidden=true,{passive:true})}
-{const box=$('kinchart'),on=e=>trail(e.target.closest('.k')?.dataset.id);box.addEventListener('pointerover',e=>{if(e.pointerType==='mouse')on(e)});box.addEventListener('pointerleave',()=>trail(null));box.addEventListener('focusin',on)}
 tree.addEventListener('pointerover',e=>{const w=e.target.closest('.w');if(e.pointerType==='mouse'&&w){light(lineOf(w.dataset.id));say(w.dataset.id)}});
 tree.addEventListener('pointerleave',()=>{light(lineOf(cur));say(null)});
 tree.addEventListener('focusin',e=>{const w=e.target.closest('.w');if(w&&w.matches(':focus-visible')){light(lineOf(w.dataset.id));say(w.dataset.id)}});
