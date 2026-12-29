@@ -45,6 +45,13 @@ class Page(Base):
         self.assertNotIn("Dana", "".join(self.build().values()))
         self.assertIn("Dana Almasi", self.build("--with-living")["tree.js"])
 
+    def test_a_living_name_in_an_added_file_stops_the_build(self):
+        (self.file().parent / "story.js").write_text("window.FAMILY={...window.FAMILY,events:[['1990','Dana is born','','f',[]]]}")
+        with mock.patch.object(sys, "argv", ["page.py", str(self.file().parent), str(self.dir / "site")]):
+            self.assertEqual(quiet(page.main)[0], 1)
+        self.assertFalse((self.dir / "site").exists())
+        self.assertIn("Dana is born", self.build("--with-living")["story.js"])
+
     def test_a_guess_stays_a_guess_and_a_disproved_parent_is_left_out(self):
         self.tree["links"].append({"child": "P5", "parent": "P4", "kind": "birth", "grade": "disproved", "why": "x"})
         data = page.from_tree(self.tree)

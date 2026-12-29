@@ -56,7 +56,7 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 **A log that doubts empty searches.** "Not found" counts only if the same kind of search did find someone known to be there. [Notes on common sites](skills/family-lines/references/site-notes.md) say where a search quietly fails.
 
-**A page for the family.** One command turns the tree into a page: a half-circle of ancestors, uncles and cousins, a timeline, and a card for each person that says how sure each fact is. Living people are hidden unless you ask for them.
+**A page for the family.** One command turns the tree into a page: a half-circle of ancestors, uncles and cousins, a timeline, and a card for each person that says how sure each fact is. People marked living in the tree are hidden unless you ask for them. Photos you add are not checked.
 
 **A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text.
 

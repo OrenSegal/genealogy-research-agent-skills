@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build the family page: a folder with a small index.html, the engine, the data and the photos.
 
-  page.py FOLDER OUT                 FOLDER holds tree.json. Living people show only as Living
+  page.py FOLDER OUT                 FOLDER holds tree.json. People marked living in it show only as Living
   page.py FOLDER OUT --with-living   everyone, with sources. For the family's own eyes
 
 Optional in FOLDER: page.html (a title and the sections, in place of page/shell.html), story.js
 (events, map, photos: see references/page.md), he.json (Hebrew), img/. A project with its own data
-calls build() instead. Files that did not change are left alone, so an update can send only the
+calls build() instead. These files go out as written: only tree.json is filtered. The build stops when
+one has the name of a living person, but it cannot see who is in a photo. Files that did not change are left alone, so an update can send only the
 rest: changed() lists them. Python 3.10+, no packages, no network.
 """
 import argparse
@@ -106,6 +107,15 @@ def from_tree(tree):
             "events": events, "start": [tree["subject"]]}
 
 
+def leaks(tree, texts):
+    """Names of living people in the added files. A word shared with someone who died is not a leak."""
+    names = lambda p: f"{p['name']} {p.get('name_he') or ''}"
+    hidden, _ = family.public(tree)
+    split = lambda living: {w for p in tree["people"] if (p["id"] in hidden) == living for w in re.findall(r"\w{2,}", names(p))}
+    private = split(True) - split(False)
+    return [f"{n}: {w}" for n, t in texts.items() for w in sorted(private & set(re.findall(r"\w{2,}", t)))]
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("folder", type=Path)
@@ -115,7 +125,13 @@ def main():
     a = a.parse_args()
     source = a.folder / "tree.json"
     tree = json.loads(source.read_text(encoding="utf-8"))
+    read = lambda n: (a.folder / n).read_text(encoding="utf-8") if (a.folder / n).exists() else ""
     if not a.with_living:
+        found = leaks(tree, {n: read(n) for n in ("page.html", "story.js", "he.json")})
+        if found:
+            print("A living person's name is in a file that goes out as written. Nothing was written.")
+            print("\n".join(found))
+            return 1
         with tempfile.TemporaryDirectory() as d:
             if family.share(source, Path(d) / "tree.json"):
                 return 1
@@ -123,13 +139,14 @@ def main():
     elif family.structure(tree):
         print("The tree has errors. Run family.py check first. Nothing was written.")
         return 1
-    read = lambda n: (a.folder / n).read_text(encoding="utf-8") if (a.folder / n).exists() else ""
     data = {"tree.js": more(**from_tree(tree)), "world.js": more(world=json.loads(part("world.json")))}
     if read("story.js"):
         data["story.js"] = read("story.js")
     he = json.loads(read("he.json") or "null")
     files = build(a.out, read("page.html") or part("shell.html"), data, sorted((a.folder / "img").glob("*.*")), he, a.lang)
     print(f"{a.out / 'index.html'}: {len(files)} files")
+    if not a.with_living and any(n.startswith("img/") for n in files):
+        print("Photos are not checked. Look for living people in them before you share the page.")
     return 0
 
 

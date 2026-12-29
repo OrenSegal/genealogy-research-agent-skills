@@ -4,20 +4,21 @@ The research is for the family, not for the researcher. A log nobody opens has n
 
 ## The engine
 
-`python3 scripts/page.py FOLDER OUT` makes the page from `tree.json`: a fan that turns to ancestors or descendants of anyone, a chart of uncles and cousins, how two people are related, lifelines, and a card per person. Living people show only as "Living". `--with-living` shows everyone, with sources, and is for the family's own eyes.
+`python3 scripts/page.py FOLDER OUT` makes the page from `tree.json`: a fan that turns to ancestors or descendants of anyone, a chart of uncles and cousins, how two people are related, lifelines, and a card per person. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--with-living` shows everyone, with sources, and is for the family's own eyes.
 
-OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files that changed; `changed()` in `page.py` lists them against a saved record. Do not read or paste the built files: that is what makes an update expensive.
+OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files that changed. The build leaves the others alone, so those have a new date; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
 To add to the page, put these beside `tree.json`:
 
-- `page.html`: a title and the sections, in place of `page/shell.html`. Keep the ids that the shell has. Add `<div id="maps"></div>` for the map, `<div id="tv"></div>` for a filmed testimony, and `<figure><img src="img/NAME.jpg">` for a photo.
-- `story.js`: `window.FAMILY={...window.FAMILY, ...}` with any of these keys.
+- `page.html`: a title and the sections, in place of `page/shell.html`. Keep the ids that the shell has. Add `<section id="map"><div id="maps"></div></section>` for the map and `<div id="tv"></div>` for a filmed testimony.
+- `img/`: the photos. Each one also needs `<figure><img src="img/NAME.jpg"></figure>` in `page.html`, or `faces` and `photos` skip it.
+- `story.js`: `window.FAMILY={...window.FAMILY, ...}` with any of these keys. A key replaces what the tree gave: to keep the births and deaths, start `events` with `...window.FAMILY.events` and put all of them in order of time.
 
 | Key | Shape |
 |---|---|
 | `start` | one or two ids in the middle of the fan |
-| `lines` | `[id of an ancestor, name of the line, '#colour']` |
-| `events` | `[date, text, source, 'd'/'f'/'g', [ids]]`, in order of time |
+| `lines` | `[[id of an ancestor, name of the line, '#colour'], ...]` |
+| `events` | `[[date, text, source, 'd'/'f'/'g', [ids]], ...]`. The text picks the mark on the bar: born, marry, dies or killed, comes or sails or arrives |
 | `map` | `{places:{key:[name,lat,lon]}, trips:[[title,[[place,date,text,mark,[ids],film moment,line]]]], areas:[[name,lat,lon,1 for a sea]]}`. `line` is 1 for a curve from the place before, or `[lat,lon]` to bend over the sea |
 | `flags`, `moves` | `{code:[name of the state, SVG shapes in a box of 24 by 16]}`, `{id:[from code, to code, year, mark]}`. Two small flags on the person's cell. Draw the flag of the state **at that time**, not of today, and leave the move out when the time is too uncertain to choose one |
 | `faces`, `photos` | `{id:['a.jpg',width,height,centre x,centre y,half size]}`, `{id:['a.jpg']}`. Only people the family has named |
@@ -25,7 +26,7 @@ To add to the page, put these beside `tree.json`:
 | `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
 | `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |
 
-- `he.json`: Hebrew by English text. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
+- `he.json`: `{English: Hebrew}`. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
 
 The engine only knows years from 1800.
 

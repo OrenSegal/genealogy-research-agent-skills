@@ -118,3 +118,5 @@
 @media(min-width:761px){#tree{min-width:0}}
 .flag{overflow:hidden}.rim{fill:none;stroke:#1b1f22;stroke-width:1.4}.mv.g .rim{stroke-dasharray:3 2}.mv .to{fill:none;stroke:currentColor;stroke-width:1.6}.moved{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.moved .flag{width:27px;height:18px;vertical-align:-3px}
 #who{background:var(--card)}
+.legend .flag{width:24px;height:16px;vertical-align:-2px}.wars i{display:inline-block;width:14px;height:14px;vertical-align:-2px;background:color-mix(in srgb,var(--ink) 18%,transparent)}
+@media(min-width:761px){.lg .wars,.drag{display:none}}
