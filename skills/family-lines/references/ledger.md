@@ -21,6 +21,7 @@ The ledger is the project. The tree is an output of it. An agent that finds a re
 | `docs/rejected.md` | Candidates looked at and rejected, and the namesake registry, with the reason for each and what would reopen it | When one is rejected |
 | `docs/ask-owner.md` | The queue of lookups only the owner can run, in order, and the paid queue with prices | Every round |
 | `docs/friction.md` | Workflow failures, not findings: the ignored filter, the file that was a login page | When one bites |
+| `originals/`, `docs/moving.json` | Old work that was brought in, and the state of each file. `moving.py` keeps the list: `references/moving.md` | When old work comes in |
 | `docs/inbox/<lane>.md` | One file per lane, written by that lane's session, merged later | Per lane |
 
 Small project: the same content in fewer files is fine. What is not optional is the **negative log** and the **per-site "how to search it well"** column.
@@ -58,6 +59,12 @@ Not found: no Almási or Varga marriage 1900 to 1920. Zero trusted: yes, the
 Grade effect: Margit to Mór stays C. The marriage record would make it B.
 ```
 
+## Requests that are out
+
+An archive can take months to answer, and then nobody remembers the question. So `family.py log --status asked` wants two more things: `--why`, what the answer will decide, and `--next`, what to do when it comes. `family.py brief .` shows every open request until it is answered, the oldest first.
+
+When the answer comes, run `family.py asked . NUMBER`. It shows the request and where those people stand now. Then log what the answer says, with `--answers NUMBER`. "We have nothing" is an answer too: log it `partial`, unless they say exactly what they searched. If lanes are merged and an entry gets a new number, change the `Answers:` line that points to it.
+
 ## Rejected matches
 
 Keep a list of every candidate you looked at and rejected, with the reason: a stone number, a row id, the father's name that did not match. Without it, the same candidate is re-found and re-argued every few weeks, and eventually someone accepts it.
@@ -77,7 +84,7 @@ The same six words everywhere, in the matrix cell, the log entry and the coverag
 | **partial** | Some of it was read, or the zero cannot be trusted. Say which, and what would make it *read*. |
 | **blocked** | The site, the account or the paywall refused. Not the same as "not found". |
 | **not searched** | Never opened. Includes "the set exists but is not filmed". |
-| **asked** | A letter, request or paid order is out. It is waiting, not missing: do not order or search the same thing again. Add who, when and what was asked. |
+| **asked** | A letter, request or paid order is out. It is waiting, not missing: do not order or search the same thing again. Add who, when and what was asked. See "Requests that are out". |
 
 Where a set is read and genuinely does not cover those years, write **gap confirmed** beside *read*: it closes the question permanently rather than inviting a repeat.
 
@@ -150,7 +157,21 @@ People hold their own facts. Links are separate, because the grade, the reason a
 - Use ids like `P12`. The page keeps them, and an id that is a name gives the person away.
 - `settles` is the one record that would decide a Bf, C or D link.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
+- `private` on one fact or event keeps only that off every shared copy. The copy says that something was withheld, and not what kind.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
+
+### Shared events
+
+What happened to several people is written once, in `events`, beside `people` and `links`. The page and the copies show it for everyone in it, and the timeline shows it once.
+
+```
+"events": [{"id": "E1", "type": "immigration", "date": "1921-04", "place": "Haifa", "people": ["P3", "P4"], "mark": "d", "source": "S2"}]
+```
+
+- `mark` and `source` work as in a fact. They speak for everyone listed, so list only the people whom the source names.
+- Birth, baptism, marriage, death and burial are never events. They stay facts of one person: whoever came to a funeral did not die.
+- Do not write the same thing as a fact too. An event proves no parent link.
+- GEDCOM has no shared event, so an export writes it on each person, with the others in a note.
 
 A complete invented example is in the [skill's repository](https://github.com/OrenSegal/stemfast/blob/main/examples/tree.json).
 

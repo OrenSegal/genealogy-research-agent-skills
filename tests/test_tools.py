@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import archives, catalog, family, gedcom, lookup, page, readings  # noqa: E402
+import archives, catalog, family, gedcom, lookup, moving, page, readings  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -111,6 +111,18 @@ class Page(Base):
         self.assertIn('"Bodrogfalva":["Bodrogfalva",48.29,21.44]', shared)
         self.assertNotIn("Hiddenham", shared)
         self.assertIn('"Hiddenham":["Hiddenham",51.5,0.1]', self.build("--with-living")["tree.js"])
+
+    def test_a_place_leaves_with_the_last_fact_or_event_that_names_it(self):
+        self.tree["places"]["Haifa"] = [32.8, 35.0]
+        self.tree["events"] = [{"id": "E1", "type": "census", "date": "1941", "place": "Haifa", "people": ["P1", "P3"], "mark": "f", "source": "S3"}]
+        places = lambda **how: set(family.make_copy(self.tree, **how)[0].get("places", {}))
+        self.assertEqual(places(), {"Bodrogfalva", "Haifa"})
+        for how, left in ((dict(redact=["E1"]), {"Bodrogfalva"}), (dict(redact=["Bodrogfalva"]), {"Haifa"}), (dict(keep={"P5"}, first="P5"), set()),
+                          (dict(parts=("people",)), {"Bodrogfalva"})):
+            with self.subTest(how):
+                self.assertEqual(places(**how), left)
+        self.tree["events"][0]["people"] = ["P1"]
+        self.assertEqual(places(), {"Bodrogfalva"})
 
     def test_a_place_needs_two_numbers_and_one_beyond_the_outline_is_named(self):
         self.assertEqual(family.structure(self.tree), [])
@@ -695,7 +707,7 @@ class Next(Base):
         self.file()
         first = quiet(family.following, self.dir, 9)[1]
         self.assertIn("1. Parents of Peter Almasi (P2). 3 rest on it.", first)
-        self.assertEqual(self.log("--status", "asked"), 0)
+        self.assertEqual(self.log("--status", "asked", "--why", "names his father", "--next", "read it"), 0)
         text = quiet(family.following, self.dir, 9)[1]
         self.assertNotIn("1. Parents of Peter", text)
         self.assertIn("WAITING", next(x for x in text.splitlines() if "Parents of Peter" in x))
@@ -705,6 +717,230 @@ class Next(Base):
         self.assertEqual(self.log("--status", "read", "--control", "Varga: 14 rows"), 0)
         self.assertEqual(self.log("--status", "read", "--control", "Varga: 14 rows"), 1)
         self.assertEqual(self.log("--status", "read", "--control", "x", "--again", "new rows were added"), 0)
+
+
+class Events(Base):
+    """One event, written once, for everyone who was in it."""
+
+    def setUp(self):
+        super().setUp()
+        self.tree["events"] = [{"id": "E1", "type": "immigration", "date": "1921-04", "place": "Haifa", "people": ["P3", "P4"], "mark": "d", "source": "S2"},
+                               {"id": "E2", "type": "census", "date": "1941", "people": ["P1", "P3"], "mark": "f", "source": "S3"}]
+
+    def test_everyone_in_it_has_it_and_the_timeline_has_it_once(self):
+        data = page.from_tree(self.tree)
+        self.assertEqual([e[1] for e in data["events"]].count("Mor Almasi, Vilma Varga arrive in Haifa"), 1)
+        cards = {p["n"]: json.dumps(p["f"]) for p in data["people"]}
+        self.assertIn("with Vilma Varga", cards["Mor Almasi"])
+        self.assertIn("with Mor Almasi", cards["Vilma Varga"])
+        self.assertEqual(self.tree, {**copy.deepcopy(TREE), "events": self.tree["events"]}, "the tree itself is not changed")
+
+    def test_a_guest_at_a_funeral_did_not_die(self):
+        for kind in ("burial", "Death"):
+            self.tree["events"][1]["type"] = kind
+            tree = family.load(self.file())
+            self.assertIn("P1", family.alive(tree))
+            self.assertIn("facts of one person", " ".join(family.structure(tree)))
+
+    def test_mistakes_are_named(self):
+        for change, expect in (({"people": ["P99"]}, "P99 is not in the tree"), ({"people": []}, "list each person"), ({"id": "P1"}, "used twice"),
+                               ({"source": "S9"}, "no source"), ({"source": "S3"}, "not a record"), ({"id": None}, "no id")):
+            tree = copy.deepcopy(self.tree)
+            tree["events"][0].update(change)
+            self.assertIn(expect, " ".join(family.structure(family.spread(tree))))
+        self.tree["events"][0]["date"] = "1870"
+        self.assertIn("before birth", " ".join(family.dates(self.tree)))
+
+    def test_a_living_guest_is_left_out_of_every_copy(self):
+        for name in ("a.json", "a.ged", "a.txt"):
+            self.assertEqual(quiet(family.share, self.file(), self.dir / name)[0], 0)
+            self.assertNotIn("Dana", (self.dir / name).read_text(encoding="utf-8"))
+        self.assertEqual(json.loads((self.dir / "a.json").read_text())["events"][1]["people"], ["P3"])
+        self.assertIn("1 IMMI\n2 DATE APR 1921\n2 PLAC Haifa\n2 NOTE documented\n2 NOTE Together with Vilma Varga", (self.dir / "a.ged").read_text())
+
+
+class Share(Base):
+    """A part of the tree, with parts of it held back."""
+
+    def share(self, name="a.txt", *extra):
+        with mock.patch.object(sys, "argv", ["family.py", "share", str(self.file()), str(self.dir / name), *extra]):
+            code, said = quiet(family.main)
+        return (self.dir / name).read_text(encoding="utf-8") if not code else None, said
+
+    def note(self, *extra):
+        with mock.patch.object(sys, "argv", ["family.py", "log", str(self.dir), "--site", "Index", "--read", "all", "--status", "partial", *extra]):
+            self.assertEqual(quiet(family.main)[0], 0)
+
+    def test_a_branch_holds_the_right_people(self):
+        self.tree["people"] += [{"id": i, "name": n, "status": "dead", "facts": [{"type": "birth", "date": "1890", "mark": "f", "source": "S3"}]}
+                                for i, n in (("P7", "Ilka Almasi"), ("P8", "Geza Toth"), ("P9", "Emil Toth"))]
+        self.tree["links"] += [{"child": c, "parent": p, "grade": "C", "why": "x", "settles": "y", "sources": []} for c, p in (("P7", "P5"), ("P9", "P7"), ("P9", "P8"))]
+        for args, want in ((dict(up=["P3"]), {"P3", "P5", "P6"}), (dict(down=["P7"]), {"P7", "P8", "P9"}), (dict(up=["P5"], down=["P7"]), {"P5", "P6", "P7", "P8", "P9"}),
+                           (dict(kin=["P4"]), {"P4", "P3", "P2", "P1"}), (dict(kin=["P9"]), {f"P{n}" for n in range(1, 10)})):
+            self.assertEqual(family.branch(self.tree, **args), want, args)
+        for name in ("b.json", "b.ged", "b.txt"):
+            text = self.share(name, "--down", "P7")[0]
+            self.assertIn("Emil", text)
+            self.assertNotIn("Mor", text)
+        with self.assertRaisesRegex(SystemExit, "P77"):
+            self.share("c.txt", "--up", "P77")
+
+    def test_a_part_still_knows_who_is_living(self):
+        self.by["P5"].update(status="unknown", facts=[])  # dead by his child's birth, who is not in the part
+        self.assertIn("Jakab Almasi", self.share("a.txt", "--up", "P5")[0])
+        self.by["P3"]["facts"][0]["place"] = "Dana's house"  # she is not in the part, and still not to be named
+        self.assertIsNone(self.share("b.txt", "--up", "P3")[0])
+        self.assertIn("Jakab", self.share("c.txt", "--up", "P5")[0], "a leak elsewhere does not stop a clean part")
+
+    def test_each_kind_of_redaction_holds_in_each_form(self):
+        self.by["P2"]["facts"].append({"type": "conviction", "date": "1950", "mark": "f", "source": "S3"})
+        self.tree["events"] = [{"id": "E1", "type": "census", "date": "1941", "people": ["P2", "P3"], "mark": "f", "source": "S3"}]
+        for item, word in (("P6", "Simon"), ("P2.conviction", "onviction"), ("conviction", "onviction"), ("E1", "1941"), ("Bodrogfalva", "Bodrogfalva"), ("vilma", "Vilma")):
+            for name in ("a.txt", "a.json", "a.ged"):
+                before, after = self.share(name, "--parts", "people", "events", "sources", "reasons")[0], None
+                after = self.share(name, "--parts", "people", "events", "sources", "reasons", "--hold-back", "--redact", item)[0]
+                self.assertNotIn(word, after, (item, name))
+                self.assertNotEqual(before, after)
+        self.assertIn("[2 withheld]", self.share("a.txt", "--redact", "conviction", "1931")[0])
+
+    def test_a_redaction_that_hits_nothing_stops(self):
+        text, said = self.share("a.txt", "--redact", "Bodrogfalwa")
+        self.assertIsNone(text)
+        self.assertIn("nothing in this copy matches", said)
+
+    def test_a_private_fact_leaves_no_trace_of_its_kind(self):
+        self.by["P2"]["facts"].append({"type": "conviction", "date": "1950", "mark": "f", "source": "S3", "private": True})
+        for name in ("a.txt", "a.json", "a.ged"):
+            self.assertNotIn("onviction", self.share(name)[0])
+            self.assertIn("onviction", self.share(name, "--with-living")[0])
+        self.assertIn("[1 withheld]", self.share("a.txt")[0])
+        self.assertNotIn("onviction", json.dumps(page.from_tree(family.shareable(self.tree)[0])))
+
+    def test_the_log_stops_or_holds_back_whole_entries(self):
+        self.note("--for", "P3", "--query", "Mor")
+        self.note("--for", "P2", "--query", "born 1961, daughter Dana")
+        self.note("--for", "P1", "--query", "a school list of 1970")  # about her, without her name
+        self.assertIsNone(self.share("a.txt", "--parts", "all")[0])
+        text = self.share("a.txt", "--parts", "all", "--hold-back")[0]
+        self.assertIn("Query: Mor", text)
+        for word in ("Dana", "1961", "1970"):
+            self.assertNotIn(word, text)
+        text = self.share("a.txt", "--parts", "all", "--with-living")[0]
+        self.assertIn("1961", text)
+        self.assertIn("PRIVATE", text)
+        self.assertNotIn("Query: Mor", self.share("a.txt", "--parts", "log", "--up", "P6")[0])
+        self.assertIsNone(self.share("a.ged", "--parts", "log")[0])
+
+    def test_a_hebrew_name_is_found_behind_its_prefix(self):
+        self.by["P1"]["name_he"] = "דנה אלמשי"
+        self.by["P2"]["name_he"] = "פטר אלמשי"
+        self.by["P3"]["facts"][0]["place"] = "הבית של פטר ודנה"
+        self.assertIsNone(self.share()[0])
+        text = self.share("a.txt", "--hold-back")[0]
+        self.assertNotIn("דנה", text)
+        self.assertIn("פטר אלמשי", text)
+
+    def test_a_private_branch_is_a_tree_that_another_agent_can_go_on_with(self):
+        self.tree["events"] = [{"id": "E1", "type": "census", "date": "1941", "people": ["P2", "P3"], "mark": "f", "source": "S3"}]
+        for extra in ((), ("--redact", "P5")):
+            self.share("b.json", "--with-living", "--parts", "all", "--kin", "P2", *extra)
+            tree = family.load(self.dir / "b.json")
+            self.assertEqual(family.structure(tree), [])
+            self.assertEqual((tree["subject"], tree["sources"]["S1"]), ("P2", self.tree["sources"]["S1"]))
+
+    def test_sources_and_reasons_survive_in_gedcom(self):
+        self.tree["links"][1]["why"] = "word " * 100 + "a@b"
+        text = self.share("a.ged", "--with-living", "--parts", "all")[0]
+        self.assertLess(max(map(len, text.splitlines())), 255)
+        self.assertIn("1 TITL Birth act 41, Bodrogfalva", text)
+        node = next(n for n in gedcom.nodes(text) if n["tag"] == "INDI" and "Peter" in gedcom.value(n, "NAME"))
+        said = [gedcom.value(c, "NOTE") for c in gedcom.every(node, "FAMC")]
+        self.assertIn("Mor Almasi: grade Bf. " + "word " * 100 + "a@b", said)
+        self.assertNotIn("SOUR @", self.share("a.ged")[0])
+
+
+class Requests(Base):
+    def run_it(self, *argv):
+        with mock.patch.object(sys, "argv", ["family.py", *argv]):
+            return quiet(family.main)
+
+    def log(self, *extra):
+        return self.run_it("log", str(self.dir), "--for", "P2", "--site", "Town archive", "--read", "none", *extra)
+
+    def test_an_answer_after_months_finds_its_question(self):
+        self.file()
+        ask = ("--status", "asked", "--query", "Peter's marriage act", "--date", "2026-01-05")
+        self.assertEqual(self.log(*ask)[0], 1)
+        full = (*ask, "--why", "whether Mor is his father", "--next", "read the mother's name")
+        self.assertEqual(self.log(*full)[0], 0)
+        self.assertEqual(self.log(*full)[0], 1, "the same request twice")
+        for n in range(5):  # later work must not push it out of sight
+            self.log("--status", "partial", "--query", f"other {n}")
+        said = self.run_it("brief", str(self.dir))[1]
+        for text in ("Waiting for an answer: 1", "whether Mor is his father", "read the mother's name", "for Peter Almasi"):
+            self.assertIn(text, said)
+        said = self.run_it("asked", str(self.dir), "1")[1]
+        self.assertIn("Peter's marriage act", said)
+        self.assertIn("Now: Parents of Peter Almasi", said)
+        self.assertEqual(self.log("--status", "partial", "--query", "reply", "--answers", "9")[0], 1)
+        self.assertEqual(self.log("--status", "partial", "--query", "reply", "--found", "act 12", "--answers", "1")[0], 0)
+        self.assertIn("Waiting for an answer: 0", self.run_it("asked", str(self.dir))[1])
+
+    def test_a_day_to_come_is_refused(self):
+        for day in ("2999-01-01", "2026-02-31", "last May"):
+            self.assertEqual(self.log("--status", "partial", "--query", "x", "--date", day)[0], 1)
+
+
+class Moving(Base):
+    def setUp(self):
+        super().setUp()
+        self.home, self.old = self.dir / "home", self.dir / "old"
+        quiet(family.init, self.home)
+        (self.home / "tree.json").write_text(json.dumps(self.tree), encoding="utf-8")
+        (self.old / "chats").mkdir(parents=True)
+        for name, text in (("notes.md", "one"), ("chats/a.txt", "two"), ("copy.md", "one"), (".env", "KEY=1")):
+            (self.old / name).write_text(text)
+
+    def rows(self):
+        return moving.load(self.home)
+
+    def test_nothing_is_lost_and_the_old_folder_is_not_touched(self):
+        said = quiet(moving.add, self.home, [self.old])[1]
+        self.assertIn(".env", said)
+        self.assertEqual({k: r["status"] for k, r in self.rows().items()},
+                         {"originals/old/chats/a.txt": "waiting", "originals/old/copy.md": "waiting", "originals/old/notes.md": "same"})
+        self.assertEqual((self.home / "originals/old/chats/a.txt").read_text(), "two")
+        self.assertEqual(len(list(self.old.rglob("*"))), 5)
+        self.assertEqual(quiet(moving.report, self.home)[0], 1)
+        self.assertIn("still to be read: 2 of 3", quiet(family.brief, self.home, [])[1])
+        self.assertEqual(quiet(moving.mark, self.home, ["originals/old/chats/a.txt"], "in", "P4 S99")[0], 1)
+        self.assertEqual(quiet(moving.mark, self.home, ["originals/old/chats/a.txt"], "in", "P4, S2")[0], 0)
+        self.assertEqual(quiet(moving.mark, self.home, ["originals/old/copy.md"], "out", "a blank form")[0], 0)
+        self.assertEqual(quiet(moving.report, self.home)[0], 0)
+        (self.home / "originals/old/copy.md").write_text("edited")
+        code, said = quiet(moving.report, self.home)
+        self.assertEqual(code, 1)
+        self.assertIn("CHANGED since they were brought in: 1", said)
+
+    def test_a_second_time_adds_only_what_is_new(self):
+        quiet(moving.add, self.home, [self.old])
+        quiet(moving.mark, self.home, ["originals/old/chats/a.txt"], "in", "P4")
+        self.assertIn("0 files listed", quiet(moving.add, self.home, [self.old])[1])
+        (self.old / "chats/a.txt").write_text("two and more")
+        for expect in ("1 files listed", "0 files listed"):
+            self.assertIn(expect, quiet(moving.add, self.home, [self.old])[1])
+        self.assertEqual((self.home / "originals/old/chats/a.txt").read_text(), "two")
+        self.assertEqual(self.rows()["originals/old/chats/a.txt"]["status"], "in")
+        self.assertEqual(sum(r["status"] == "waiting" for k, r in self.rows().items() if "~" in k), 1)
+
+    def test_files_already_in_the_project_stay_where_they_are(self):
+        (self.home / "scans").mkdir()
+        (self.home / "scans/act.txt").write_text("act")
+        quiet(moving.add, self.home, [self.home / "scans"])
+        self.assertEqual(list(self.rows()), ["scans/act.txt"])
+        self.assertFalse((self.home / "originals").exists())
+        for wrong in (self.home, self.dir, self.dir / "none"):
+            self.assertEqual(quiet(moving.add, self.home, [wrong])[0], 1)
 
 
 class Files(Base):
@@ -760,7 +996,7 @@ class Repo(unittest.TestCase):
         self.assertEqual(json.loads(lookup.CATALOG.read_text(encoding="utf-8")), catalog.build())
 
     def test_every_offline_script_starts(self):
-        for name in ("family.py", "lookup.py", "archives.py", "readings.py"):
+        for name in ("family.py", "lookup.py", "archives.py", "readings.py", "moving.py"):
             r = subprocess.run([sys.executable, "-B", str(SKILL / "scripts" / name), "--help"], capture_output=True)
             self.assertEqual(r.returncode, 0, name)
 

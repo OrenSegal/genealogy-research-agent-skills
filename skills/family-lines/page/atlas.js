@@ -7,13 +7,14 @@ const CALLED=Object.entries(PL).map(([k,[n]])=>[k,n]).sort((a,b)=>b[1].length-a[
 // The places that a text names. The longest name wins, a name counts only as a whole word, and a country is dropped when a town in it is named
 const placesIn=once(t=>{const out=[];for(const[k,n]of CALLED)for(let i=t.indexOf(n);i>=0;i=t.indexOf(n,i+1)){if(/[\p{L}\d]/u.test((t[i-1]||'')+(t[i+n.length]||'')))continue;out.push([i,k]);t=t.slice(0,i)+'\0'.repeat(n.length)+t.slice(i+n.length)}
 const L=[...new Set(out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))];return L.some(isr)?L.filter(k=>k!==HUB):L});
-const SPOTS=[];{const seen=new Set,add=(k,i,kind,y,m,t,l,j)=>{const id=[k,i,kind,y].join('|');if(!PL[k]||!$p(i)||seen.has(id))return;seen.add(id);SPOTS.push({k,i,kind,y,m,t,l,j})};
+const SPOTS=[];{const seen=new Set,cards=new Set,add=(k,i,kind,y,m,t,l,j)=>{const id=[k,i,kind,y].join('|');if(!PL[k]||!$p(i)||seen.has(id))return;seen.add(id);SPOTS.push({k,i,kind,y,m,t,l,j})};
 P.forEach(p=>p.f.forEach(([l,t,m])=>{const kind=KINDOF[l],L=kind?placesIn(t):NONE;
 // nobody is born or dies in two places, so two names in such a fact are two guesses
-L.forEach(k=>add(k,p.id,kind,yrs(t)[0]??null,L.length>1&&/birth|death/.test(kind)?'g':m,t,l))}));
+L.forEach(k=>{const y=yrs(t)[0]??null;cards.add([k,p.id,y,l].join('|'));add(k,p.id,kind,y,L.length>1&&/birth|death/.test(kind)?'g':m,t,l)})}));
 TRIP.forEach(([,S],j)=>S.forEach((s,n)=>s[3]&&(s[4]||[]).forEach(i=>add(s[0],i,'move',when(S,n),s[3],s[2],s[1],[j,n]))));
+// a shared event of the tree, "Census, Haifa: ...", is on the card of each person in it already, so it is not counted again.
 // an event with two people and two places does not say who was where, so it stays off the map
-EV.forEach(([d,t,,m,w])=>{const L=placesIn(t),kind=EVENTOF[KIND.find(k=>k[1].test(t))[0]];if(L.length<2||(w||[]).length<2)L.forEach(k=>(w||[]).forEach(i=>add(k,i,kind,yrs(d)[0]??null,m,t,d)))})}
+EV.forEach(([d,t,,m,w])=>{const L=placesIn(t),kind=EVENTOF[KIND.find(k=>k[1].test(t))[0]];if(L.length<2||(w||[]).length<2)L.forEach(k=>(w||[]).forEach(i=>{const y=yrs(d)[0]??null;if(!cards.has([k,i,y,t.split(/[,:]/)[0]].join('|')))add(k,i,kind,y,m,t,d)}))})}
 const OFMINE=new Map;SPOTS.forEach(s=>put(OFMINE,s.i,s));
 const byYear=(a,b)=>(a.y??9999)-(b.y??9999),trail=once(i=>[...new Set([...(OFMINE.get(i)||NONE)].sort(byYear).map(s=>s.k))]);
 const FOLK=P.filter(p=>!veiled(p.id));

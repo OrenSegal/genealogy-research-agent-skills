@@ -75,7 +75,7 @@ The engine knows years from 1500. The time line starts at the decade of the earl
 - **A fan chart.** A half-circle from one person outward reads better than a box tree for ancestry, fits on a phone, and makes the empty wedges obvious. Give each side of the family its own colour. Mark an unproven stretch differently (stripes, a dashed wedge, a lighter fill) so nobody reads a guess as a fact.
 - **A card per person**: names in every form, the facts with their mark (`d` / `f` / `g`), the source behind each fact, the scans, and a link to the moment in any recording where they are spoken about.
 - **The original pages**, with a transcription and a translation beside them. The scan is the authority; the machine transcript is a draft a person corrects.
-- **A timeline and a map.** A map with a play control, where the family moves across the years, is the thing relatives actually sit and watch.
+- **A timeline and a map.** An event in `events` of `tree.json` stands on the timeline once, with everyone in it. A map with a play control, where the family moves across the years, is the thing relatives actually sit and watch.
 - **A confidence mark per person**, visible, not buried in a tooltip. It is derived from the weakest link on their path to the subject, so a well-documented ancestor behind one family-memory link shows as unproven, which is the truth. If the page cannot show that a person is a guess, do not put them on it.
 - **An open-questions page**, with an "I know something" control under each question. The questions are the part relatives can answer; some of them will.
 - **An empty box you can tap.** If a relative knows who belongs in a gap, let them say so from the page.

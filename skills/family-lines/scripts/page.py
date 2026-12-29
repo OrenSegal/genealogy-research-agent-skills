@@ -88,20 +88,22 @@ def plain(value):
 
 def from_tree(tree):
     """tree.json in the form that the engine reads."""
-    tree = plain(tree)
+    tree = family.spread(plain(tree))
     called = {p["id"]: p["name"] for p in tree["people"]}
     weds = {}  # a marriage is written on one of the two, and shown on both
     for p in tree["people"]:
         for f in p.get("facts", []):
             if f["type"] == "marriage" and f.get("with") in called:
                 weds.setdefault(f["with"], []).append({**f, "with": p["id"]})
+    listed = lambda ids, most=4: ", ".join(called[i] for i in ids[:most]) + (f" and {len(ids) - most} more" if len(ids) > most else "")
     title = {k: v.get("title", "") for k, v in tree.get("sources", {}).items()}
     sex = {p["id"]: p.get("sex") for p in tree["people"]}
     people, events, families, grades = [], [], {}, {}
     for p in tree["people"]:
         facts, year = [], {}
         for f in p.get("facts", []) + weds.get(p["id"], []):
-            text = ", ".join([str(f[k]) for k in ("date", "place") if f.get(k)] + ([f"with {called[f['with']]}"] if f.get("with") in called else []))
+            text = ", ".join([str(f[k]) for k in ("date", "place") if f.get(k)] + ([f"with {called[f['with']]}"] if f.get("with") in called else [])
+                             + ([f"with {listed(f['among'])}"] if f.get("among") else []))
             text = text[:1].upper() + text[1:]
             facts.append([f["type"].capitalize(), text, f["mark"], title.get(f.get("source"), "")])
             found = re.search(r"\d{4}", str(f.get("date", "")))
@@ -120,6 +122,12 @@ def from_tree(tree):
         life = " – ".join(filter(None, [year.get("birth"), year.get("death")]))
         people.append({"id": p["id"], "n": p["name"], "h": p.get("name_he") or p["name"], "f": facts,
                        "y": life if len(year.keys() & {"birth", "death"}) == 2 else f"born {life}" if year.get("birth") else f"died {life}" if life else "dates not known"})
+    for e in tree.get("events", []):  # once on the timeline, however many people were in it
+        if re.search(r"\d{4}", str(e.get("date", ""))):
+            place, who = e.get("place"), e["people"]
+            text = (f"{listed(who)} {'arrives' if len(who) == 1 else 'arrive'}" + (f" in {place}" if place else "") if e["type"] == "immigration"
+                    else f"{e['type'].capitalize()}{f', {place}' if place else ''}: {listed(who)}")
+            events.append([str(e["date"]), text, title.get(e.get("source"), ""), e["mark"], who])
     parents = {}
     for x in tree["links"]:
         if x["grade"] != "disproved" and x.get("kind", "birth") in ("birth", "adoptive"):
@@ -286,7 +294,8 @@ def main():
         return 1
     else:
         gone = family.strays(tree)
-        tree = {**tree, "people": [p for p in tree["people"] if p["id"] not in gone], "links": [x for x in tree["links"] if x["child"] not in gone and x["parent"] not in gone]}
+        tree = {**tree, "people": [p for p in tree["people"] if p["id"] not in gone], "links": [x for x in tree["links"] if x["child"] not in gone and x["parent"] not in gone],
+                "events": [{**e, "people": who} for e in tree.get("events", []) if (who := [i for i in e["people"] if i not in gone])]}
     made = settings(read("page.json"))
     hues = made.get("lines")
     data = {"tree.js": more(**from_tree(tree), **({"hues": [hues[n % len(hues)] for n in range(HUES)]} if hues else {})), "world.js": more(world=json.loads(part("world.json")))}

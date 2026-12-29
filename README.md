@@ -41,6 +41,8 @@ Make a private folder for your family and open your agent there. In the Claude a
 
 > Use the family-lines skill to import my tree and list the weakest links.
 
+> Use the family-lines skill to bring in the research I already have in this folder.
+
 For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat. Everything in it starts as unproven, and moves up when a record is read. Notes and photos inside the file are not read.
 
 With the Claude Code plugin:
@@ -48,10 +50,11 @@ With the Claude Code plugin:
 | Type | It does |
 |---|---|
 | `/stemfast:start` | Starts a tree, from an interview or a GEDCOM file |
+| `/stemfast:move` | Brings in research you already have: chats, notes, scans |
 | `/stemfast:next` | One round of research on the weakest link, or on a person you name |
 | `/stemfast:check` | Says what is proven and what is weak |
 | `/stemfast:page` | Builds the family page |
-| `/stemfast:share` | Makes a copy without living people |
+| `/stemfast:share` | Makes a copy as text or GEDCOM, whole or in part, without living people |
 
 ## What you get
 
@@ -76,7 +79,11 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 **A second file, compared.** Give it a newer export or a relative's file. It lists who is new and which dates differ, and changes nothing.
 
-**A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text. For anyone beyond close family, `--wide` hides the parents of living people too.
+**Your old work, moved and counted.** Every old file is copied, listed and marked: in the tree, read in part, or left out and why. Nothing gets more certain by moving.
+
+**Letters that wait for an answer.** An archive replies after months. The agent still sees what was asked, what it decides and what to do now.
+
+**A safe copy to share, as text or GEDCOM.** One command makes a file for relatives or other programs with living people blanked out. Take the whole tree, one branch, or only some parts. Black out a person, a fact, a kind of fact, or anything that has a certain word. It stops if a living person's name is left in the text. For anyone beyond close family, `--wide` hides the parents of living people too.
 
 **The next thing to do.** One command ranks the gaps by how much of the tree rests on each, says which records are missing, and shows what was already searched.
 
@@ -114,6 +121,6 @@ Keep your tree in its own private folder. Whatever your agent reads goes to the 
 
 ## Credit
 
-The lookup scripts are by [Jacob Cuthbertson](https://github.com/ItIsCuthNotCup/genealogy-agent-skills), under the Apache 2.0 licence, unchanged. Ideas came from eleven public genealogy projects, listed in [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). Everything else is under the MIT licence.
+The lookup scripts are by [Jacob Cuthbertson](https://github.com/ItIsCuthNotCup/genealogy-agent-skills), under the Apache 2.0 licence, unchanged. Ideas came from twelve public genealogy projects, listed in [ATTRIBUTION.md](skills/family-lines/ATTRIBUTION.md). Everything else is under the MIT licence.
 
 To change something here, read [AGENTS.md](AGENTS.md).
