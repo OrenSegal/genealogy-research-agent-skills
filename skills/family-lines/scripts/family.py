@@ -363,6 +363,34 @@ def public(tree, wide=False):
     return hidden, {"subject": new[tree["subject"]], "people": people, "links": links}
 
 
+def strays(tree):
+    """Ids of people who hang on the family only by a disproved link: a wrong father, and the wrong father's family.
+    They stay in the tree, so that nobody adds them again, but on no page and in no shared copy."""
+    near, cut_off = collections.defaultdict(set), set()
+    for x in tree["links"]:
+        if x["grade"] == "disproved":
+            cut_off |= {x["child"], x["parent"]}
+        else:
+            near[x["child"]].add(x["parent"])
+            near[x["parent"]].add(x["child"])
+    for p in tree["people"]:
+        for f in p.get("facts", []):
+            if f.get("with"):
+                near[p["id"]].add(f["with"])
+                near[f["with"]].add(p["id"])
+
+    def reach(start):
+        seen, queue = set(start), list(start)
+        while queue:
+            fresh = near[queue.pop()] - seen
+            seen |= fresh
+            queue += fresh
+        return seen
+
+    family_ = reach({tree["subject"]})
+    return reach(cut_off - family_) - family_
+
+
 def shareable(tree, wide=False):
     """The copy that may leave the machine, how many people are blanked in it, and why it may not leave."""
     if structure(tree):
@@ -378,7 +406,10 @@ def shareable(tree, wide=False):
         for f in p["facts"]:
             found = words(" ".join(str(f.get(k, "")) for k in ("type", "date", "place")))
             leaks += [f"{p['name']}, {f['type']}: {w}" for w in sorted(private & found) or [" ".join(sorted(n)) for n in full if n <= found]]
-    return out, len(hidden), leaks and ["The name of a living or hidden person is in the shared copy. Nothing was written.", *leaks]
+    gone = strays(tree)
+    out = {**out, "people": [p for p, was in zip(out["people"], tree["people"]) if was["id"] not in gone],
+           "links": [x for x, was in zip(out["links"], [x for x in tree["links"] if x["grade"] != "disproved"]) if was["child"] not in gone]}
+    return out, len(hidden - gone), leaks and ["The name of a living or hidden person is in the shared copy. Nothing was written.", *leaks]
 
 
 def share(path, target, wide=False):
@@ -665,7 +696,8 @@ def take(folder, who, person, site):
             print("Nothing is free. Each gap is taken, waits for an answer, or stands above a link that is not proven.")
             return 1
         if not free(what):
-            print(f"{what} is taken by {held[what][0]} since {held[what][1]}. Take something else.")
+            print(f"{what} is taken by {held[what][0]} since {held[what][1]}. Take something else"
+                  + (", or ask again in a minute." if site else "."))
             return 1
         path = folder / "docs/lanes.md"
         old = path.read_text(encoding="utf-8") if path.exists() else LANES
@@ -673,6 +705,14 @@ def take(folder, who, person, site):
         save(path, "\n".join([*kept, f"| {what} | {who} | {dt.datetime.now():%Y-%m-%d %H:%M} |", ""]))
     if site:
         print(f"{site} is yours, {who}. One page at a time. When you stop: family.py drop {folder} --as \"{who}\" --site {site}")
+        host = lambda text: re.sub(r"^\w+://|/.*$", "", text.strip().casefold())
+        told = [x for x in rows(folder / "docs/sources.md") if site in x.casefold()]
+        seen = [e for e in searches(folder) if host(e["site"]) == site]
+        if told or seen:
+            print("What the project knows about it. Do not test it again:")
+            print("\n".join([f"  {cut(x, 600)}" for x in told] + [f"  {one(e)}" + (f" Control: {cut(e['control'], 300)}" if e.get("control") else "") for e in seen[-8:]]))
+        if not seen:
+            print("Nobody has logged a search here. Open robots.txt and the terms first, alone, and read them before any other page.")
         return 0
     p = by[what]
     print(f"WORK ORDER for {who}")

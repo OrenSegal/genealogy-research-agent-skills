@@ -104,6 +104,8 @@ We gave Claude the same tasks with and without the skill, and scored each answer
 
 In the reunion test, every run without the skill named living relatives on a public page. No run with it did. In the other tests we could measure no gain, and with Sonnet a run cost from a third more to twice as much.
 
+We also ran one full round with three agents, on an invented family and three practice archives with traps in them: a namesake, a wrong index, a search that fails in silence, a site that refuses, a blotted word and an order hidden in a page. It fell for none of them, and proved four links. That was one run with no comparison, on small sites that we made, so it shows that the parts work together, not how well it does in a real archive.
+
 So use it for what one good answer cannot give you: living people kept off shared files, a log that lasts between sessions, searches not repeated, and a count of what is proven that a program works out. We wrote these small tests ourselves. Nobody has measured months of real research. They are in [tests](tests).
 
 ## Privacy
