@@ -12,7 +12,7 @@
 Run it from the folder of the family project. Keys are read from .env there, and never printed.
 Every request goes through the site rules of lookup.py: closed sites, waiting time, honest name.
 What it finds is a list, not a record. Open the image. Python 3.10+, no packages.
-Exit codes: 1 = nothing found, 2 = no key or no usable answer, 3 and 4 = as in lookup.py.
+Exit codes: 1 = nothing found, 2 = no key or no usable answer, 3, 4 and 5 = as in lookup.py.
 """
 import argparse
 import csv
@@ -187,6 +187,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--living-ok", action="store_true", help="the owner has ruled that a living person may be searched")
     sub = p.add_subparsers(dest="do", required=True)
     sub.add_parser("keys")
     s = sub.add_parser("maps")
@@ -200,6 +201,7 @@ def main(argv=None):
         if name == "govinfo":
             s.add_argument("--in", dest="collection", choices=["SERIALSET", "STATUTE", "PLAW"])
     a = p.parse_args(argv)
+    lookup.LIVING_OK = a.living_ok
     if a.do == "keys":
         return keys()
     try:

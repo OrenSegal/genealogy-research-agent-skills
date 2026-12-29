@@ -6,8 +6,12 @@ An agent asked to find a parent will find one. Verification is a separate job, d
 
 Run this before a record gives a link A or B.
 
+Every link answers two questions. **Does the record say X is the child of Y? And is this X ours, or someone with the same name?** Grade the link by the weaker answer. Most wrong links fail on the second.
+
 **Identity**
-- Two details besides the names agree across both records: town, trade, street, age within reason, a witness name, a neighbour, a ship.
+- Two independent details besides the names agree across both records: town, trade, street, age within reason, a witness name, a neighbour, a ship. Count only what stands in both records, never a detail copied from the tree. Two copies of one document are one detail.
+- The candidate did not die as a child, or marry someone else.
+- Two people fit equally well? Connect neither. Write both in `doubts.md`.
 - Namesakes: how many men of that name and era lived in that town? Search the index for the name alone and count. If you cannot say how many there were, the identity is not clear, and the link is C.
 - The record names the parent **as the parent**. A census household that states no relationships names people who lived together, not a family.
 
@@ -21,6 +25,7 @@ Run this before a record gives a link A or B.
 **Paper**
 - Was the image opened, or only the index? Index transcriptions carry wrong dates, wrong given names and silently dropped parents.
 - Were the siblings' records read? They name the same parents and catch the wrong-family error.
+- Do two records contradict each other on the parent or the identity? Until that is explained, the link is C at best.
 - Is the only evidence an online tree? Then it is D, however many trees agree: they copy each other.
 
 ## Never reject on a date alone
@@ -73,6 +78,9 @@ Grade **per claim, not per record**. One record can be strong evidence for a dat
 
 - A **blank parent field** is not "unknown" and not a denial. Record it as blank.
 - A **patronymic or a surname** is a hypothesis about a father's name, never a named parent. Do not create a person from it.
+- **The birth record names no father**, and a man is named only later: C at best, until an independent record supports him. A later husband may not be the father, and a later wife may not be the mother of the older children.
+- **The line reaches a noble, a king or a celebrity.** Stop and attack it link by link, from the subject up. Never start from a famous person and work down.
+- **A clan book or a recorded oral genealogy** is an authored source: B at most for the generations close to when it was made, C for the older ones.
 - A guardian, a later marriage, or a shared household does not establish parentage. Record the tie as the record states it: birth, adoptive, step, guardian, household.
 - **Children are named after children who died.** Before accepting that two records are one person, search the death register for the birth year and the two years after it.
 - For siblings, prove **each** shared parent. Compute cousin terms from the chain of parent-child links, never from ages or from position on a chart.
@@ -99,7 +107,9 @@ A correction keeps both readings, with the date and the reason, and then **re-ch
 
 ## When you may call a line proven, and when you may call it dead
 
-A **link** is proven at A or B. A **line** is finished when every relevant record type has been searched or logged as lost, closed or not filmed, and at least two record types created by different authorities agree. These are different claims: a proven link can sit on a line nobody has finished.
+A **link** is proven at A or B. A **line** is finished when every relevant record type has been searched or logged as lost, closed or not filmed, and at least two record types created by different authorities agree. These are different claims: a proven link can sit on a line nobody has finished. The test of a finished line: you can name the exact record that would take it further, and say why you cannot read it now. It is lost, closed, not online, or waiting for the owner.
+
+When the work stops, tell the owner: how many generations and people are proven and who is the oldest; what was disproved; the best stories, each with its source; and the next five steps, the likeliest first.
 
 **Dead end** needs at least five materially different avenues tried, not the same search five ways. Until then the status is "unknown", not "dead end". And say which you did: stopped because the search was complete, or stopped because of cost and time.
 
@@ -146,10 +156,6 @@ Build one table of **every** record bearing that name in that place and era, inc
 Keep a **namesake registry**: who was ruled out, what their own proven identity is, and why they are not ours. A candidate with no registry entry gets re-argued forever.
 
 Every competing hypothesis must name **the test that would tell the versions apart**. A hypothesis with no discriminating test is not research but a preference.
-
-## Two matching points
-
-A match needs at least two independent matching points beyond the name. Two derivatives of one document are one point. Group evidence into independence groups by its origin, and count groups, not records.
 
 ## Closing and reopening
 

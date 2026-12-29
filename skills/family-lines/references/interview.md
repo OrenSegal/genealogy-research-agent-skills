@@ -8,6 +8,8 @@ No archive tells you which family to look at. The answers that unblock a search 
 
 **One question at a time.** Not a form. Wait for the answer, write it into the ledger with mark `f`, then ask the next. Stop and start researching as soon as one branch has **enough to search**, which means: a name in at least one real spelling, a year within about ten, a place no larger than a province or county, and an event that would have been written down. Do not finish the whole interview first.
 
+**The owner would rather write it all at once?** Send the list below as one short message, with the ten questions for their oldest relatives in it, and wait. Then work with what came back, and do not return for details they said they do not know.
+
 Ask, in this order, for each branch:
 
 1. Full name of the person, every form of it: the name on papers, the name people used, the name before it was changed, the spelling in the old country's script.
@@ -20,11 +22,15 @@ Ask, in this order, for each branch:
 8. What is at home: papers, certificates, passports, letters, the back of photographs, a prayer book with names in it, a ketubah, military discharge, a deed.
 9. Who else is alive who remembers, and who in the family has already researched any of this.
 
+Ask once whether anyone was adopted, or raised by a step-parent, or has a parent nobody names. If so, ask which line to follow: birth, adoptive or both.
+
 For each answer ask **"who told you that, and how did they know?"** That answer is the difference between `f` and `g`.
 
 Ask the owner once, early: **how much detail about living people may appear on the page**, and whether their names may be typed into a record site's search box. Write the ruling with its date.
 
 ## Questions for relatives
+
+**The oldest relatives come first, this week.** Records wait. People do not. In the first session give the owner ten questions for them.
 
 After every round, hand the owner a short list: five to eight questions, each one answerable in a sentence, each one tied to a specific open point. Not "tell me about your grandfather".
 

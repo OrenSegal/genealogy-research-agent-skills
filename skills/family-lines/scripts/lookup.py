@@ -10,13 +10,17 @@
 What it enforces, whatever the bundled script does by itself:
   - only published APIs are called. For any other page it prints the address, for the owner to open
   - a 403, a 429 or a bot check closes the site for every agent that works in this folder
-  - one honest user agent, and at least a second between requests (www.loc.gov: five)
+  - a living person's full name is never sent. Living means what tree.json in this folder shows
+  - one honest user agent, https only, and at least a second between requests (www.loc.gov: five)
   - keys come from .env in the current folder (or the file named in GENEALOGY_ENV). Each goes only to
     its own site, and no bundled script ever sees one. "archives.py keys" lists them
 
+If the owner has ruled that a living person may be searched, put --living-ok before SCRIPT.
+
 Closed sites are kept in closed-sites.json in the current folder (or the file named in
 GENEALOGY_CLOSED_SITES). Run it from the folder of the family project. Python 3.10+, no packages.
-Exit codes: 3 = the owner has to open this page, 4 = the site is closed.
+Exit codes: 3 = the owner has to open this page, 4 = the site is closed,
+5 = the search names a living person.
 """
 import builtins
 import datetime as dt
@@ -32,9 +36,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import family
+
 VENDOR = Path(__file__).resolve().parent / "vendor" / "genealogy-agent-skills"
 CATALOG = Path(__file__).resolve().parent / "catalog.json"
 AGENT = "family-lines-skill/1.0"
+LIVING_OK = False
 
 # Published APIs: the site, or the maker of the software it runs, documents them for programs.
 # Everything else is a page for people. To add one, read its terms first.
@@ -78,7 +85,7 @@ class Stop(BaseException):
 
 def is_api(url):
     p = urllib.parse.urlsplit(url)
-    return p.scheme in ("http", "https") and f"{p.hostname}{p.path}".startswith(APIS)
+    return p.scheme == "https" and f"{p.hostname}{p.path}".startswith(APIS)
 
 
 def closed_file():
@@ -142,14 +149,34 @@ def pace(host):
         time.sleep(GAP.get(host, 1))
 
 
-def check(url):
-    """Stop unless this address is a published API on a site that is still open."""
+def names_living(text):
+    """True if the text holds the full name of someone in tree.json who is or may be living."""
+    path = Path(os.environ.get("GENEALOGY_TREE", "tree.json"))
+    if not path.exists():
+        return False
+    try:
+        tree = json.loads(path.read_text(encoding="utf-8"))
+        living, rows = family.alive(tree), {True: [], False: []}
+        for p in tree["people"]:
+            rows[p["id"] in living] += map(family.words, family.names(p))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise Stop(5, f"{path} cannot be read, so nobody can tell who is living. Nothing was sent. Run family.py check.") from None
+    typed = family.words(text)
+    return any(len(n) > 1 and n <= typed and n not in rows[False] for n in rows[True])
+
+
+def check(url, data=None):
+    """Stop unless this address is a published API on a site that is still open, and names no living person."""
     host = urllib.parse.urlsplit(url).hostname
     if not is_api(url):
         raise Stop(3, f"For the owner to open in their own browser, not a tool:\n  {url}")
     row = closed().get(host)
     if row and dt.date.today().isoformat() < row.get("until", "9999"):
         raise Stop(4, f"{host} is closed since {row['since']}: {row['why']}. For the owner to open:\n  {url}")
+    sent = f"{url} {data.decode('utf-8', 'replace') if isinstance(data, bytes) else data or ''}"
+    if not LIVING_OK and names_living(urllib.parse.unquote_plus(sent)):
+        raise Stop(5, "This search holds the full name of a person who is or may be living. Nothing was sent. This is not a zero.\n"
+                      "With the owner's ruling in docs/method.md, run it again with --living-ok first.")
 
 
 def close(url, error):
@@ -196,7 +223,7 @@ def guard():
             request = urllib.request.Request(request, data)
             data = None
         url = request.full_url
-        check(url)
+        check(url, request.data or data)
         request.add_header("User-Agent", AGENT)
         sign(request, have)
         pace(urllib.parse.urlsplit(url).hostname)
@@ -224,6 +251,9 @@ def show(rows):
 
 
 def main(argv):
+    global LIVING_OK
+    if argv[:1] == ["--living-ok"]:
+        LIVING_OK, argv = True, argv[1:]
     for stream in (sys.stdout, sys.stderr):  # a Windows console may not be UTF-8
         stream.reconfigure(encoding="utf-8")
     if not argv or argv[0] in ("-h", "--help"):

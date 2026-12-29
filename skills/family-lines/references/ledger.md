@@ -43,7 +43,7 @@ For a long browse, log the range covered and the range left: "images 1 to 120 of
 
 ## Entry shape
 
-`scripts/family.py log` writes the frame of an entry and its number. Add the quote and the reasoning under it.
+`scripts/family.py log` writes the frame of an entry and its number. Give `--for` the id of the person whose parents you were after, so that `family.py next` can show it. Add the quote and the reasoning under it.
 
 ```
 ### 12. FamilySearch, civil births of the county, 28 Dec 2026
@@ -140,8 +140,12 @@ People hold their own facts. Links are separate, because the grade, the reason a
 
 - `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
 - A source has a `link`, or `held_by` with who has the paper.
-- `status`: `dead`, `living` or `unknown`. Unknown is treated as living.
+- `status`: `dead`, `living` or `unknown`. Unknown is treated as living, unless a death, a birth or a child's birth shows otherwise. A guess never does.
 - `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884`, `before 1884`, `between 1884 and 1886` are understood. Other words are kept and shown as written.
+- `private`: `true` keeps a person off every shared copy, even if they died.
+- `names`: every other form that a real record uses. The scripts look for these too when they keep living people out.
+- A `marriage` fact goes on one of the two people, with the other's id in `with`.
+- Use ids like `P12`. The page keeps them, and an id that is a name gives the person away.
 - `settles` is the one record that would decide a Bf, C or D link.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
@@ -154,7 +158,7 @@ A complete invented example is in the [skill's repository](https://github.com/Or
 python3 <skill folder>/scripts/family.py init .
 ```
 
-It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. From a GEDCOM file, use `family.py import FILE.ged . --subject NAME` instead. It makes the same files, marks every fact `g` and every link D, and lists any third birth parent in `doubts.md`. It does not read notes or photos.
+It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. From a GEDCOM file, use `family.py import FILE.ged . --subject NAME` instead. It makes the same files, marks every fact `f` (the file says so) and every link D, keeps the file's "private" marks, and lists any third birth parent in `doubts.md`. It does not read notes or photos.
 
 Without Python, make these by hand:
 

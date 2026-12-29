@@ -2,7 +2,7 @@
 
 From our own surveys, 27 December 2026. Laws and record years move, so check before you rely on one. For other places start with `archives.md` and `scripts/lookup.py find <place>`.
 
-Write a guide like these for each new region of the project, in `docs/regions/`. Label every line: **opened**, **search summary** (a search tool described it) or **not checked** (from memory). Without the labels, a guess in a guide becomes a fact in the tree.
+Write a guide like these for each new region of the project, in `docs/regions/`. Before the first search it answers, for that place: when civil and religious registers begin, their languages and scripts, the privacy limits, what was destroyed, where the books are now, which borders and parishes covered it in which years, and the best free index and society. Search in the local language. Label every line: **opened**, **search summary** (a search tool described it) or **not checked** (from memory). Without the labels, a guess in a guide becomes a fact in the tree.
 
 ## Hungary
 

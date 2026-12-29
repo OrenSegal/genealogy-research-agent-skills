@@ -17,7 +17,7 @@ Run it from the family project's folder, so that a site that refuses is closed f
 | api | Calls a published API |
 | owner | Prints the address and stops, exit code 3. Put it in `docs/ask-owner.md` |
 
-Exit code 4 means the site is closed. **Neither code is a zero.** Log *blocked*. `lookup.py reopen HOST` is only for when the owner says so.
+Exit code 4 means the site is closed. Exit code 5 means the search holds the full name of someone in `tree.json` who may be living, and nothing was sent. **None of these is a zero.** Log *blocked*. `lookup.py reopen HOST` is only for when the owner says so.
 
 ## Good first choices
 
@@ -31,7 +31,7 @@ Exit code 4 means the site is closed. **Neither code is a zero.** Log *blocked*.
 | Deaths in France since 1970 | `francophone_cli insee-deaths` |
 | Newspapers | `find newspapers` |
 | A place that changed country or name | `place_resolver_cli border-shift-timeline`, `wikidata-place` |
-| To audit a GEDCOM file | `gps_proof_cli gedcom-inspect`, then `gedcom-bottlenecks` |
+| For a second opinion on a GEDCOM file | `gps_proof_cli gedcom-inspect`, then `gedcom-bottlenecks` |
 
 ## Free keys and the Library of Congress
 
@@ -72,7 +72,7 @@ The first run saves a list of about 70 MB in `.cache/`. A map shows the house, n
 - An answer from an API is an **index**, never an image. It can support B, not A.
 - Their own A to D grades mean something else. Use the grades in `SKILL.md`.
 - Test a zero here as you would on a site.
-- What you type is sent to the API you call. No living people without the owner's ruling.
+- What you type is sent to the API you call. With the owner's ruling, `--living-ok` before the script name lets a living person's name through. Only full names in `tree.json` are caught, so the rule is still yours to keep.
 
 On 28 December 2026 we ran one real search on each of 35 APIs. 31 answered with real rows. The heritage API of Sweden failed on a certificate on our machine, the German name file (lobid) did not answer, Find & Connect sent a page instead of data and is now on the owner's list, and Wikidata's query service said "too many requests".
 

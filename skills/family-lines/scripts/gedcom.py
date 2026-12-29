@@ -13,6 +13,8 @@ FACTS = {v: k for k, v in TAGS.items()} | {"CHR": "baptism", "CREM": "burial", "
 NEAR = {"before": "BEF", "after": "AFT", "about": "ABT"}
 WORDS = {v: k for k, v in NEAR.items()} | {"EST": "about", "CAL": "about"}
 PEDIGREE = {"adopted": "adoptive", "foster": "guardian", "step": "step", "sealing": None}
+KNOWN = ("NAME", "SEX", "FAMC", "FAMS", "SOUR", "CHAN", "RESN", "EVEN", "RIN", "REFN", "_UID")
+PEDI = {"birth": "", "adoptive": "adopted", "guardian": "foster"}
 
 
 # Out
@@ -34,42 +36,52 @@ def clean(text):
 
 
 def write(tree, marks):
-    """The shared copy as GEDCOM 5.5.1. marks: what d, f and g stand for."""
+    """The shared copy as GEDCOM 5.5.1, and how many links it has no word for. marks: what d, f and g stand for."""
     out = ["0 HEAD", "1 SOUR family-lines", "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8",
            "1 SUBM @U1@", "0 @U1@ SUBM", "1 NAME Not stated"]
     ref = {p["id"]: f"@I{n}@" for n, p in enumerate(tree["people"], 1)}
     sex = {p["id"]: p.get("sex") for p in tree["people"]}
-    above, families = collections.defaultdict(set), collections.defaultdict(list)
+    above = collections.defaultdict(dict)
     for x in tree["links"]:
-        if x["kind"] == "birth":
-            above[x["child"]].add(x["parent"])
+        above[x["child"], x["kind"]][x["parent"]] = 1
+    families = collections.defaultdict(lambda: ({}, {}))  # a couple, or one parent: the children, the weddings
     for p in tree["people"]:
-        if above[p["id"]]:
-            families[tuple(sorted(above[p["id"]]))].append(p["id"])
-    mine = collections.defaultdict(list)  # the family lines of each person, in the order of the families
-    for n, (parents, children) in enumerate(families.items(), 1):
-        for i in children:
-            mine[i].append(f"1 FAMC @F{n}@")
-        for i in parents:
+        for kind in PEDI:
+            parents = tuple(sorted(above[p["id"], kind]))
+            for pair in [parents] if len(parents) == 2 else [(i,) for i in parents]:
+                families[pair][0].setdefault(p["id"], PEDI[kind])
+        for f in p.get("facts", []):
+            if f["type"] == "marriage" and f.get("with"):
+                families[tuple(sorted((p["id"], f["with"])))][1][f.get("date"), f.get("place"), f["mark"]] = 1
+    mine = collections.defaultdict(list)  # the family lines of each person
+    for n, (pair, (children, _)) in enumerate(families.items(), 1):
+        for i, pedigree in children.items():
+            mine[i] += [f"1 FAMC @F{n}@"] + ([f"2 PEDI {pedigree}"] if pedigree else [])
+        for i in pair:
             mine[i].append(f"1 FAMS @F{n}@")
+
+    def event(rows, date, place, mark):
+        return rows + ([f"2 DATE {date_out(date)}"] if date else []) + ([f"2 PLAC {clean(place)}"] if place else []) + [f"2 NOTE {marks[mark]}"]
+
     for p in tree["people"]:
         name, last = clean(p["name"]), clean(p.get("surname") or "")
-        out += [f"0 {ref[p['id']]} INDI", f"1 NAME {name.replace(last, f'/{last}/') if last else name}"]
+        out += [f"0 {ref[p['id']]} INDI", f"1 NAME {name.replace(last, f'/{last}/', 1) if last else name}"]
+        out += [f"1 NAME {clean(n)}" for n in p.get("names", [])]
         out += [f"1 SEX {p['sex'].upper()}"] if p.get("sex") else []
         for f in p.get("facts", []):
-            tag = TAGS.get(f["type"])
-            out += [f"1 {tag}"] if tag else ["1 EVEN", f"2 TYPE {clean(f['type'])}"]
-            out += [f"2 DATE {date_out(f['date'])}"] if f.get("date") else []
-            out += [f"2 PLAC {clean(f['place'])}"] if f.get("place") else []
-            out += [f"2 NOTE {marks[f['mark']]}"]
+            if not (f["type"] == "marriage" and f.get("with")):
+                tag = TAGS.get(f["type"])
+                out += event([f"1 {tag}"] if tag else ["1 EVEN", f"2 TYPE {clean(f['type'])}"], f.get("date"), f.get("place"), f["mark"])
         out += mine[p["id"]]
-    for n, (parents, children) in enumerate(families.items(), 1):
+    for n, (pair, (children, weddings)) in enumerate(families.items(), 1):
         out.append(f"0 @F{n}@ FAM")
-        roles = ["WIFE" if sex[i] == "f" else "HUSB" for i in parents]
+        roles = ["WIFE" if sex[i] == "f" else "HUSB" for i in pair]
         if len(roles) == 2 and roles[0] == roles[1]:
             roles = ["HUSB", "WIFE"]
-        out += [f"1 {r} {ref[i]}" for r, i in zip(roles, parents)] + [f"1 CHIL {ref[i]}" for i in children]
-    return "\n".join(out + ["0 TRLR", ""])
+        out += [f"1 {r} {ref[i]}" for r, i in zip(roles, pair)] + [f"1 CHIL {ref[i]}" for i in children]
+        for date, place, mark in weddings:
+            out += event(["1 MARR"], date, place, mark)
+    return "\n".join(out + ["0 TRLR", ""]), sum(x["kind"] not in PEDI for x in tree["links"])
 
 
 # In
@@ -81,6 +93,8 @@ def decode(data):
     try:
         return data.decode("utf-8-sig"), ""
     except UnicodeDecodeError:
+        if re.search(rb"1 CHAR ANSEL", data[:3000]):
+            raise ValueError("This file uses the old ANSEL letters. Export it again as UTF-8. Nothing was written.") from None
         return data.decode("cp1252", "replace"), ("This file is not in UTF-8, so accented letters may be wrong. "
                                                   "Export it again as UTF-8 if names look broken.")
 
@@ -137,34 +151,42 @@ def date_in(text):
     return one(text) or text.strip("()")
 
 
+def fact(node, kind):
+    """One event. The file says so, which is a family's word at best, and a guess stays a guess."""
+    place = value(node, "PLAC") or (node["value"].strip() if node["tag"] == "OCCU" else "")
+    row = {"type": kind, "date": date_in(value(node, "DATE")), "place": place,
+           "mark": "g" if value(node, "NOTE") == "guess" else "f", "source": "S1"}
+    return {k: v for k, v in row.items() if v}
+
+
 def facts(node):
     out = []
     for n in node["sub"]:
         kind = FACTS.get(n["tag"]) or (value(n, "TYPE").lower() if n["tag"] == "EVEN" else "")
-        if not kind:
-            continue
-        place = value(n, "PLAC") or (n["value"].strip() if n["tag"] == "OCCU" else "")
-        when = value(n, "DATE")
-        f = {"type": kind, "date": date_in(when) if when else "", "place": place, "mark": "g", "source": "S1"}
-        f = {k: v for k, v in f.items() if v}
-        if len(f) > 3 or kind in ("death", "burial"):  # an empty event says nothing, except that a person died
+        f = fact(n, kind) if kind else {}
+        if "date" in f or "place" in f or kind in ("death", "burial"):  # an empty event says nothing, except that a person died
             out.append(f)
     return out
 
 
 def read(text, title):
     """A GEDCOM file as a tree. Nothing in it is proven: a compiled tree is a list of claims to check.
-    Returns the tree, and what could not be kept."""
-    records, left = nodes(text), []
+    Returns the tree, the third birth parents it could not keep, and a count of the tags that were not read."""
+    records, left, skipped = nodes(text), [], collections.Counter()
     cited = {n["id"]: value(n, "TITL") for n in records if n["tag"] == "SOUR"}
     people, new, pedigree = [], {}, {}
     for n in records:
         if n["tag"] != "INDI" or not n["id"]:
             continue
-        name = value(n, "NAME")
+        spoken = lambda t: " ".join(t.replace("/", " ").split())
+        name, *others = [x["value"] for x in every(n, "NAME") if spoken(x["value"])] or [""]
         last = re.search(r"/([^/]*)/", name)
-        p = {"id": f"P{len(people) + 1}", "name": " ".join(name.replace("/", " ").split()) or "Not known",
-             "surname": last[1].strip() if last else "", "sex": value(n, "SEX")[:1].lower(), "status": "unknown", "facts": facts(n)}
+        p = {"id": f"P{len(people) + 1}", "name": spoken(name) or "Not known",
+             "names": [o for o in dict.fromkeys(map(spoken, others)) if o != spoken(name)],
+             "surname": last[1].strip() if last else "", "sex": value(n, "SEX")[:1].lower().strip("ux"), "status": "unknown", "facts": facts(n)}
+        # The file's own "keep this private" mark, on the person or on one of their facts
+        p["private"] = any(x["value"].lower() != "locked" for e in n["sub"] for x in [e, *e["sub"]] if x["tag"] == "RESN")
+        skipped.update(e["tag"] for e in n["sub"] if e["tag"] not in KNOWN and e["tag"] not in FACTS)
         new[n["id"]] = p["id"]
         titles = [cited.get(s["value"].strip("@")) or s["value"] for e in n["sub"] for s in [e, *every(e, "SOUR")]
                   if s["tag"] == "SOUR" and s["value"]]
@@ -178,10 +200,8 @@ def read(text, title):
             continue
         pair = [new[x["value"].strip("@")] for x in every(n, "HUSB", "WIFE") if x["value"].strip("@") in new]
         for m in every(n, "MARR"):
-            wed = {"type": "marriage", "date": date_in(value(m, "DATE")), "place": value(m, "PLAC"), "mark": "g", "source": "S1"}
-            if wed["date"] or wed["place"]:
-                for i in pair:
-                    by[i]["facts"].append({k: v for k, v in wed.items() if v})
+            if pair:  # written once, on one of the two
+                by[pair[0]]["facts"].append(fact(m, "marriage") | ({"with": pair[1]} if len(pair) > 1 else {}))
         for c in every(n, "CHIL"):
             child = new.get(c["value"].strip("@"))
             kind = pedigree.get((child, n["id"]), "birth")
@@ -199,4 +219,18 @@ def read(text, title):
                     "child": child, "parent": parent, "kind": kind, "grade": "D", "why": f"Only from {title}", "sources": ["S1"],
                     "settles": seek + (f". The file cites: {'; '.join(cites)}" if cites else "")}
     sources = {"S1": {"title": title, "seen": "compiled", "link": title}}
-    return {"subject": people[0]["id"] if people else "", "sources": sources, "people": people, "links": list(links.values())}, left
+    above, young = collections.defaultdict(list), {p["id"] for p in people} - {x["parent"] for x in links.values()}
+    for x in links.values():
+        above[x["child"]].append(x["parent"])
+
+    def height(i):
+        seen, todo = set(), [i]
+        while todo:
+            fresh = [p for p in above[todo.pop()] if p not in seen]
+            seen.update(fresh)
+            todo += fresh
+        return len(seen)
+
+    # Start from the person with the most ancestors: the first of the youngest generation, when two are equal
+    start = max((p["id"] for p in people if p["id"] in young or not young), key=height, default="")
+    return {"subject": start, "sources": sources, "people": people, "links": list(links.values())}, left, skipped

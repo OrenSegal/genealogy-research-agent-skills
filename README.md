@@ -72,7 +72,9 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 **A page for the family.** One command turns the tree into a page: a half-circle of ancestors, uncles and cousins, a timeline, and a card for each person that says how sure each fact is. People marked living in the tree are hidden unless you ask for them. Photos you add are not checked.
 
-**A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text.
+**A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text. For anyone beyond close family, `--wide` hides the parents of living people too.
+
+**The next thing to do.** One command ranks the gaps by how much of the tree rests on each, says which records are missing, and shows what was already searched.
 
 **Lookups the agent runs for you.** Name spellings, old calendars, handwriting terms, which records exist where, and searches of public archives. US town maps need no key, and four more archives open with free ones: ask the agent which. These and the checks need Python 3.10 or newer on your computer, and the archive searches need web access. We have not tried them inside the Claude app.
 
@@ -80,24 +82,29 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 - **It does not search the big sites by itself.** FamilySearch, Ancestry and MyHeritage need your sign-in and limit automatic searches. The agent gives you the exact search, and you send back what you find.
 - **It does not sneak past a site that says no.** A site that refuses is closed for every agent on your project, and you get the address to open yourself.
+- **It does not touch DNA.** Results speak for relatives who never agreed. Use the testing company's own tools.
 - **It does not replace your judgement.** It is told to ask before it adds anyone to your tree. Check that it did.
 
 ## Does it help?
 
-In one test, yes. In two others it made no difference.
+It protects living people better. It does not make the agent a better judge of a small pile of records.
 
-We gave Claude Sonnet the same tasks with and without the skill, and scored each answer against a fixed list:
+We gave Claude the same tasks with and without the skill, and scored each answer against a fixed list. This was on 28 December 2026, with an earlier version of the skill:
 
 | Test | Without | With |
 |---|---|---|
-| Make a page for a family reunion, 3 runs each | 7 of 8 every time | 8 of 8 every time |
-| Two shorter tests, on the first version of the skill | full marks | full marks |
+| Make a public page for a family reunion, Sonnet, 3 runs each | 7 of 8 every time | 8 of 8 every time |
+| Work out a family from old papers, Sonnet, 2 runs each | full marks | full marks |
+| Find the planted errors in a tree of 15 people, Sonnet, 6 runs each | full marks | full marks |
+| The same tree, Haiku, a smaller model, 11 runs each | 7 perfect | 5 perfect, and one answer we could not read |
 
-In the reunion test, every run without the skill named living relatives on a public page. No run with it did. The shorter two were too easy to show a difference. We wrote these small tests ourselves and ran them on one model. Nobody has measured months of real research. The tests are in [tests](tests).
+In the reunion test, every run without the skill named living relatives on a public page. No run with it did. In the other tests we could measure no gain, and with Sonnet a run cost from a third more to twice as much.
+
+So use it for what one good answer cannot give you: living people kept off shared files, a log that lasts between sessions, searches not repeated, and a count of what is proven that a program works out. We wrote these small tests ourselves. Nobody has measured months of real research. They are in [tests](tests).
 
 ## Privacy
 
-Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive.
+Keep your tree in its own private folder. Whatever your agent reads goes to the company that runs it, and a lookup sends the name you search to that archive. The lookups refuse to send the full name of anyone in your tree who may be living.
 
 ## Credit
 

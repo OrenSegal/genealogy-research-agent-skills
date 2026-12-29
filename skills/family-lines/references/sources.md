@@ -82,7 +82,7 @@ Every site you touch gets a row: what it holds for this family, how access works
 
 ## Things that cannot be automated
 
-Paper in a closed archive, a parish office that answers letters only, a register that was never filmed, a burial society that answers the phone. Write the letter, draft the question, and tell the owner plainly that at some point someone has to go there or write. That is a result, not a failure.
+Paper in a closed archive, a parish office that answers letters only, a register that was never filmed, a burial society that answers the phone. Write the letter ready to send, in the archive's own language: the person, the record, the place, the years, the reference, and what it costs. Then tell the owner plainly that at some point someone has to go there or write. That is a result, not a failure.
 
 ## Search craft
 

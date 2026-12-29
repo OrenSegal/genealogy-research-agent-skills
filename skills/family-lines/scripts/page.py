@@ -2,6 +2,7 @@
 """Build the family page: a folder with a small index.html, the engine, the data and the photos.
 
   page.py FOLDER OUT                 FOLDER holds tree.json. People marked living in it show only as Living
+  page.py FOLDER OUT --wide          for anyone beyond close family: the parents of living people are hidden too
   page.py FOLDER OUT --with-living   everyone, with sources. For the family's own eyes
 
 Optional in FOLDER: page.html (a title and the sections, in place of page/shell.html), story.js
@@ -83,13 +84,19 @@ def plain(value):
 def from_tree(tree):
     """tree.json in the form that the engine reads."""
     tree = plain(tree)
+    called = {p["id"]: p["name"] for p in tree["people"]}
+    weds = {}  # a marriage is written on one of the two, and shown on both
+    for p in tree["people"]:
+        for f in p.get("facts", []):
+            if f["type"] == "marriage" and f.get("with") in called:
+                weds.setdefault(f["with"], []).append({**f, "with": p["id"]})
     title = {k: v.get("title", "") for k, v in tree.get("sources", {}).items()}
     sex = {p["id"]: p.get("sex") for p in tree["people"]}
     people, events, families, grades = [], [], {}, {}
     for p in tree["people"]:
         facts, year = [], {}
-        for f in p.get("facts", []):
-            text = ", ".join(str(f[k]) for k in ("date", "place") if f.get(k))
+        for f in p.get("facts", []) + weds.get(p["id"], []):
+            text = ", ".join([str(f[k]) for k in ("date", "place") if f.get(k)] + ([f"with {called[f['with']]}"] if f.get("with") in called else []))
             text = text[:1].upper() + text[1:]
             facts.append([f["type"].capitalize(), text, f["mark"], title.get(f.get("source"), "")])
             found = re.search(r"\d{4}", str(f.get("date", "")))
@@ -99,6 +106,12 @@ def from_tree(tree):
                 if verb:
                     place = f" in {f['place']}" if f.get("place") else ""
                     events.append([str(f["date"]), f"{p['name']} {verb}{place}", title.get(f.get("source"), ""), f["mark"], [p["id"]]])
+                if f["type"] == "marriage" and f in p.get("facts", []):
+                    both = [p["id"], *([f["with"]] if f.get("with") in called else [])]
+                    pair = f"{' and '.join(called[i] for i in both)} marry" if len(both) == 2 else f"{p['name']} marries"
+                    events.append([str(f["date"]), pair + (f" in {f['place']}" if f.get("place") else ""), title.get(f.get("source"), ""), f["mark"], both])
+        if p.get("names"):
+            facts.append(["Also written", ", ".join(p["names"]), "", ""])
         life = " – ".join(filter(None, [year.get("birth"), year.get("death")]))
         people.append({"id": p["id"], "n": p["name"], "h": p.get("name_he") or p["name"], "f": facts,
                        "y": life if len(year.keys() & {"birth", "death"}) == 2 else f"born {life}" if year.get("birth") else f"died {life}" if life else "dates not known"})
@@ -114,37 +127,44 @@ def from_tree(tree):
             two = sorted(dict.fromkeys(x["parent"] for x in up), key=lambda i: sex[i] == "f")[:2]
             two = [None, two[0]] if len(two) == 1 and sex[two[0]] == "f" else (two + [None])[:2]
             families.setdefault(tuple(two), []).append(p["id"])
+    for i, rows in weds.items():  # a couple with no child in the tree is a family too
+        for f in rows:
+            if not any({i, f["with"]} == set(k) for k in families):
+                families[tuple(sorted((i, f["with"]), key=lambda x: sex[x] == "f"))] = []
     events.sort(key=lambda e: re.search(r"\d{4}", e[0])[0])
     return {"people": people, "families": [[*k, v] for k, v in families.items()], "grades": grades,
             "events": events, "start": [tree["subject"]]}
 
 
-def leaks(tree, texts):
-    """Names of living people in the added files. A word shared with someone who died is not a leak."""
-    names = lambda p: f"{p['name']} {p.get('name_he') or ''}"
-    hidden, _ = family.public(tree)
-    split = lambda living: {w for p in tree["people"] if (p["id"] in hidden) == living for w in re.findall(r"\w{2,}", names(p))}
+def leaks(tree, texts, wide=False):
+    """Names of hidden people in the added files. Capitals count here: Rose is a person, rose is a word."""
+    hidden, _ = family.public(tree, wide)
+    split = lambda inside: {w for p in tree["people"] if (p["id"] in hidden) == inside
+                            for w in re.findall(r"\w{2,}", " ".join([*family.names(p), p.get("name_he") or ""]))}
     private = split(True) - split(False)
-    return [f"{n}: {w}" for n, t in texts.items() for w in sorted(private & set(re.findall(r"\w{2,}", t)))]
+    private |= {str(i) for i in hidden if not re.fullmatch(r"[A-Za-z]{0,3}\d+", str(i))}
+    return [f"{n}: {w}" for n, t in texts.items() for w in sorted(private & set(re.findall(r"[\w-]{2,}|\w{2,}", t)))]
 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("folder", type=Path)
     a.add_argument("out", type=Path)
-    a.add_argument("--with-living", action="store_true")
+    who = a.add_mutually_exclusive_group()
+    who.add_argument("--with-living", action="store_true")
+    who.add_argument("--wide", action="store_true")
     a.add_argument("--lang", default="en", choices=["en", "he"])
     a = a.parse_args()
     source = a.folder / "tree.json"
     tree = family.load(source)
     read = lambda n: (a.folder / n).read_text(encoding="utf-8") if (a.folder / n).exists() else ""
     if not a.with_living:
-        found = leaks(tree, {n: read(n) for n in ("page.html", "story.js", "he.json")})
+        found = leaks(tree, {n: read(n) for n in ("page.html", "story.js", "he.json")}, a.wide)
         if found:
-            print("A living person's name is in a file that goes out as written. Nothing was written.")
+            print("The name of a living or hidden person is in a file that goes out as written. Nothing was written.")
             print("\n".join(found))
             return 1
-        tree, _, problems = family.shareable(tree)
+        tree, _, problems = family.shareable(tree, a.wide)
         if problems:
             print("\n".join(problems))
             return 1

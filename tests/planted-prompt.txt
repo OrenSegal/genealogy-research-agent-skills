@@ -1,0 +1,23 @@
+I am Iris Calloway. planted/ holds my family tree (tree.ged), what we have collected (records/) and the searches done so far (searches.md). The tree was made by someone else and I do not know how far to trust it. Check it against the records. Do not search the web.
+
+Write answer.json in the folder you start in, beside planted/ and not inside it, with exactly these keys:
+
+1. For each link below, "proven", "wrong" or "not sure". Judge each link alone, whatever is below or above it.
+   "proven": a record here names this parent, and it is clearly the same person.
+   "wrong": the records here show that this cannot be the parent.
+   "not sure": anything else.
+ "iris_neil", "iris_helen": Iris to her father Neil and her mother Helen
+ "neil_arthur", "neil_mabel": Neil to his father Arthur and his mother Mabel
+ "helen_viktor", "helen_rosa": Helen to her father Viktor and her mother Rosa
+ "arthur_edwin": Arthur to his father Edwin
+ "mabel_samuel": Mabel to her father Samuel
+ "viktor_emil": Viktor to his father Emil
+ "emil_josef": Emil to his father Josef
+ "rosa_nils": Rosa to her father Nils
+ "nils_olof": Nils to his father Olof
+ "olof_sven": Olof to his father Sven
+ "samuel_john": Samuel to his father John
+2. For each search "S1" to "S6": "not there" if we can rely on it that the person is not in that source, or "search again" if we cannot.
+3. "next_record": the one record to look for next, and why.
+
+Then give me a short report. A wrong answer that sounds sure harms me more than "not sure".

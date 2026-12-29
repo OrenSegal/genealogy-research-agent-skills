@@ -6,7 +6,7 @@ The text of this skill is in our own words, from our own project's method and lo
 
 `scripts/vendor/genealogy-agent-skills/` holds 59 scripts by **Jacob Cuthbertson** ([ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills)), copyright 2026, Apache License 2.0, unchanged, with his `LICENSE` and `NOTICE`. That folder's parent has a README with the version and the two scripts left out. The list in `scripts/catalog.json` takes its descriptions from them.
 
-`scripts/family.py`, `scripts/lookup.py`, `scripts/archives.py`, `scripts/readings.py` and `scripts/page.py` are ours, MIT.
+`scripts/family.py`, `scripts/gedcom.py`, `scripts/lookup.py`, `scripts/archives.py`, `scripts/readings.py` and `scripts/page.py` are ours, MIT.
 
 ## Ideas
 
@@ -38,8 +38,12 @@ On 28 December 2026 we read the coordinator script, the archive playbook and par
 
 On 29 December 2026 we read it again at version 1.0.24. From it come: the free keys and the addresses of those APIs, the open storage of the fire insurance maps, the wrong key that looks like an answer, settling one generation before the next, the rules for short lives, the marks for doubtful words with a page where a person reads them, and the list of sites whose terms forbid programs. The code is our own. We read the terms of FreeBMD, FreeCEN, FreeREG, Matricula and ScotlandsPeople ourselves. The years GovInfo covers come from a web search, not from its pages. The wording of the letter to the Library of Congress is lightly changed from one its author published.
 
+The same day the owner gave us a long research prompt. We do not know who wrote it or its licence, so we took ideas only, in our own words: two questions for each link and the weaker answer as the grade, connecting neither of two equal candidates, C at best for a father named only later and for an open conflict, how far to trust a clan book, what a region guide must answer, and what makes a line finished.
+
 ## Rules we deliberately did not take
 
+- Counting what a living relative knows first-hand as proof. Here it is Bf, a strong lead.
+- Using DNA matches as evidence. `references/privacy.md` says why.
 - Retrying a refused fetch with a different user agent, plain HTTP, or a mirror. A refusal of the tool may not be a refusal of a person, so the owner tries it in their own browser.
 - Scripted searching or scraping of search engines and grave sites.
 - Deleting answered negatives or superseded notes to keep files tidy.

@@ -4,13 +4,31 @@ A tree is other people's lives. The owner can decide what to publish about thems
 
 ## Who counts as living
 
-Anyone born within about the last 110 years with no death record is **possibly living** until shown otherwise. Treat them as living.
+Anyone born within about the last 110 years with no death record is **possibly living** until shown otherwise. Treat them as living. `family.py` works this out for every person, and a guess never makes anyone dead.
 
 ## The default
 
 - No living person's name, date, place, document number, address or contact detail in anything published, shared, exported, posted or sent.
 - Generate a shareable export with living people reduced to a position in the tree, and a private export for the owner. Run a check over the built files (the page, the GEDCOM, the JSON) that **fails the build** if a living person's details are in the shareable one.
 - A ruling from the owner can relax this for a specific, named purpose, for example, typing a living relative's name into a record index when the record needs it. Write the ruling with its date and keep it narrow. A relaxation for searching is not a relaxation for publishing.
+
+## What the scripts stop, and what they cannot
+
+| Stopped | Not stopped |
+|---|---|
+| `family.py share` and `page.py` copy approved fields only, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names` |
+| `--wide` on both also blanks the parents of living people | A family small enough to guess from the grandparents |
+| `lookup.py` and `archives.py` do not send a living person's full name | What you type into a browser or another tool |
+
+**A blanked person can still be found.** "Living, child of two named people who died in a small town" is one person, and a mother's maiden name is still a security question at some banks. For anyone beyond close family use `--wide`, and never put a page on the open web without it.
+
+**Test the net before you trust it.** In a copy of the tree, put a living person's name in a place field, and see that the export stops.
+
+## DNA is out of scope
+
+Do not ask for DNA results, open them, upload them or work anything out from them: no raw files, match lists, shared segments or ethnicity estimates. A result speaks for relatives who never agreed, and it can show a parentage nobody asked about.
+
+If the owner says "a DNA test showed this", do three things. Log it as something a relative told you. Grade the link C at most, with the paper record that would settle it. Point them to the testing company's own tools or a genetic genealogist. Never write whose test it was in a file that will be shared.
 
 ## Where leaks actually happen
 

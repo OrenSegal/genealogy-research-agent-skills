@@ -5,8 +5,10 @@
   family.py import FILE.ged FOLDER   start from a tree made in another program. All of it is unproven
   family.py brief FOLDER             start of a session: where the project stands, on one screen
   family.py brief FOLDER WORD...     what the logs already say about a name, a place or a site
+  family.py next FOLDER              the gaps worth working on, and what was already searched for each
   family.py check tree.json          errors, impossible dates, what is proven, the weakest links
-  family.py share tree.json OUT      copy without living people. OUT ends in .json or .ged
+  family.py share tree.json OUT      copy without living people. OUT ends in .json or .ged.
+                                     --wide blanks the parents of living people too
   family.py log FOLDER ...           add one search to the log. "log --help" for the fields
 
 "check" exits 1 when there is an error. "share" writes nothing if a living person's name would
@@ -32,6 +34,7 @@ SEEN = {"image": "the original or its scan was read by eye",
         "told": "a relative said it", "compiled": "an online tree or a family history"}
 RECORDS = ("image", "index")
 LIVING_YEARS = 110
+PAPERS = ("birth", "marriage", "death")  # the records that most often name parents
 
 FILES = {
     ".gitignore": ".env\n.cache/\nclosed-sites.json\n",
@@ -90,6 +93,11 @@ def span(text):
     years = [int(y) for y in re.findall(r"(?<!\d)(1[0-9]{3}|20\d\d)(?!\d)", text)]
     if not years:
         return None
+    side = re.match(r"(before|bef|by|until|after|aft|since)\b", text, re.I)
+    if side and len(years) == 1:
+        if side[1].lower() in ("after", "aft", "since"):
+            return dt.date(years[0], 1, 1), dt.date.max
+        return dt.date.min, dt.date(years[0], 12, 31)
     slack = 0 if re.fullmatch(r"\d{4}", text) else 2 if len(years) == 1 else 0
     return dt.date(min(years) - slack, 1, 1), dt.date(max(years) + slack, 12, 31)
 
@@ -101,14 +109,26 @@ def when(person, *types):
     return None
 
 
-def maybe_living(person):
-    """True unless the tree shows that the person is dead."""
-    if person.get("status") == "living":
-        return True
-    if any(f.get("type") in ("death", "burial") for f in person.get("facts", [])):
-        return False
-    born = when(person, "birth", "baptism")
-    return not (born and born[1].year < dt.date.today().year - LIVING_YEARS)
+def alive(tree):
+    """Ids of everyone who is or may be living, or is marked private. A guess never makes a person dead."""
+    by, kids, known = {p.get("id"): p for p in tree["people"]}, collections.defaultdict(list), {}
+    for x in tree["links"]:
+        if x.get("grade") != "disproved" and x.get("kind", "birth") == "birth":
+            kids[x.get("parent")].append(x.get("child"))
+    facts = lambda i, *types: [f for f in by.get(i, {}).get("facts", []) if f.get("type") in types and f.get("mark") != "g"]
+
+    def born(i):
+        """The latest year of birth that the tree allows: by their own dates, or the youngest child's less 12."""
+        if i not in known:
+            known[i] = None  # a loop in the tree ends here
+            own = [s[1].year for f in facts(i, "birth", "baptism") if (s := span(f.get("date")))]
+            below = [] if own else [y - 12 for k in kids[i] if (y := born(k))]
+            known[i] = max(own or below, default=None)
+        return known[i]
+
+    limit = dt.date.today().year - LIVING_YEARS
+    return {i for i, p in by.items() if p.get("status") == "living" or p.get("private")
+            or not (facts(i, "death", "burial") or (born(i) or 9999) < limit)}
 
 
 def years(a, b):
@@ -118,7 +138,7 @@ def years(a, b):
 def structure(tree):
     """Errors that make the file unsafe to use."""
     out, people, sources = [], tree.get("people", []), tree.get("sources", {})
-    ids = [p.get("id") for p in people]
+    ids, living = [p.get("id") for p in people], alive(tree)
     out += [f"two people with the id {i}" for i, n in collections.Counter(ids).items() if n > 1]
     if tree.get("subject") not in ids:
         out.append("subject: not the id of a person")
@@ -131,10 +151,12 @@ def structure(tree):
         who = f"{p.get('id')} {p.get('name', '')}"
         if p.get("status") not in STATUS:
             out.append(f"{who}: status must be one of {', '.join(STATUS)}")
-        if p.get("status") == "dead" and maybe_living(p):
-            out.append(f"{who}: marked dead, but no death, no burial and no birth over {LIVING_YEARS} years ago")
+        if p.get("status") == "dead" and p.get("id") in living and not p.get("private"):
+            out.append(f"{who}: marked dead, but no death, no burial and no birth over {LIVING_YEARS} years ago. A guess does not count")
         for f in p.get("facts", []):
             name, src = f"{who}, {f.get('type')}", sources.get(f.get("source"))
+            if f.get("with") and f["with"] not in ids:
+                out.append(f"{name}: with {f['with']}, who is not in the tree")
             if f.get("mark") not in MARKS:
                 out.append(f"{name}: mark must be d, f or g")
             elif f["mark"] != "g" and not src:
@@ -192,6 +214,9 @@ def dates(tree):
             out.append(f"{p['name']}: died before birth")
         if born and died and years(born[1], died[0]) > 110:
             out.append(f"{p['name']}: lived more than 110 years")
+        wed = when(p, "marriage")
+        if born and wed and years(born[0], wed[1]) < 12:
+            out.append(f"{p['name']}: married under 12")
     for x in tree["links"]:
         if x["grade"] == "disproved" or x.get("kind", "birth") != "birth":
             continue
@@ -265,7 +290,7 @@ def check(path):
         print("\nWeakest links first, by how many people rest on each:")
         for n, _, x in weak[:10]:
             print(f"  {n:>3}  {x['grade']:<2} {by[x['child']]} to {by[x['parent']]}. Settles it: {x['settles']}")
-    maybe = sum(maybe_living(p) for p in tree["people"])
+    maybe = len(alive(tree))
     print(f"\nLiving, or may be: {maybe}. No date conflicts." if not flags else
           f"\nLiving, or may be: {maybe}. {len(flags)} date conflicts to look into.")
     return 0
@@ -275,35 +300,57 @@ def words(text):
     return {w for w in re.findall(r"\w+", str(text).casefold()) if len(w) > 1}
 
 
-def public(tree):
-    """Copy approved fields only. A living person keeps a place in the tree and nothing else."""
-    living = {p["id"] for p in tree["people"] if maybe_living(p)}
-    people = [{"id": p["id"], "name": "Living", "living": True} if p["id"] in living else
-              {"id": p["id"], "name": p["name"], "surname": p.get("surname"), "sex": p.get("sex"),
-               "facts": [{k: f[k] for k in ("type", "date", "place", "mark") if f.get(k)}
-                         for f in p.get("facts", [])]} for p in tree["people"]]
-    links = [{"child": x["child"], "parent": x["parent"], "kind": x.get("kind", "birth"), "grade": x["grade"]}
+def names(person):
+    return [person.get("name", ""), *person.get("names", [])]
+
+
+def secret(tree, hidden):
+    """Words that only hidden people have. A word shared with someone who died, such as the surname, is not
+    a leak, but a note inside a dead person's name does not make its words theirs."""
+    kept = [re.split(r"[(,;]", n)[0] for p in tree["people"] if p["id"] not in hidden for n in names(p)]
+    return set().union(*(words(n) for p in tree["people"] if p["id"] in hidden for n in names(p)), set()) - words(" ".join(kept))
+
+
+def public(tree, wide=False):
+    """Copy approved fields only. A hidden person keeps a place in the tree and nothing else. Returns who is
+    hidden, and the copy. Wide: the parents of living people are hidden too, because "Living, child of two
+    named people" is one person."""
+    living = alive(tree)
+    hidden = living | ({x["parent"] for x in tree["links"] if x["child"] in living and x["grade"] != "disproved"} if wide else set())
+    # An id is copied as it is only when it says nothing: P12, but not "dana"
+    private, new = secret(tree, hidden), {}
+    for n, p in enumerate(tree["people"], 1):
+        i = str(p["id"])
+        plain = re.fullmatch(r"[A-Za-z]{0,3}\d+", i) or (p["id"] not in hidden and not any(w in i.casefold() for w in private))
+        new[p["id"]] = p["id"] if plain else f"hidden-{n}"
+    people = [{"id": new[p["id"]], "name": "Living" if p["id"] in living else "Private", "living": True} if p["id"] in hidden else
+              {"id": new[p["id"]], "name": p["name"], "names": p.get("names", []), "surname": p.get("surname"), "sex": p.get("sex"),
+               "facts": [{k: f[k] for k in ("type", "date", "place", "mark") if f.get(k)} | ({"with": new[f["with"]]} if f.get("with") else {})
+                         for f in p.get("facts", []) if f.get("with") not in hidden]} for p in tree["people"]]
+    links = [{"child": new[x["child"]], "parent": new[x["parent"]], "kind": x.get("kind", "birth"), "grade": x["grade"]}
              for x in tree["links"] if x["grade"] != "disproved"]
-    return living, {"subject": tree["subject"], "people": people, "links": links}
+    return hidden, {"subject": new[tree["subject"]], "people": people, "links": links}
 
 
-def shareable(tree):
+def shareable(tree, wide=False):
     """The copy that may leave the machine, how many people are blanked in it, and why it may not leave."""
     if structure(tree):
         return None, 0, ["The tree has errors. Run family.py check first. Nothing was written."]
-    living, out = public(tree)
-    # A living person's first name can hide in a place or a date note. A word they share with
-    # someone who died, such as the surname, is not a leak.
-    dead = set().union(*(words(p["name"]) for p in tree["people"] if p["id"] not in living), set())
-    private = set().union(*(words(p["name"]) for p in tree["people"] if p["id"] in living), {"living"}) - dead - {"living"}
-    full = [p["name"].casefold() for p in tree["people"] if p["id"] in living and " " in p["name"]]
-    leaks = [f"{p['name']}, {f['type']}: {w}" for p in out["people"] for f in p.get("facts", [])
-             for text in [" ".join(str(f.get(k, "")) for k in ("type", "date", "place"))]
-             for w in sorted(private & words(text)) + [n for n in full if n in text.casefold()]]
-    return out, len(living), leaks and ["A living person's name is in the shared copy. Nothing was written.", *leaks]
+    hidden, out = public(tree, wide)
+    private = secret(tree, hidden)
+    full = [n for p in tree["people"] if p["id"] in hidden for n in map(words, names(p)) if len(n) > 1]
+    leaks = []
+    for p in out["people"]:
+        if p.get("living"):
+            continue
+        leaks += [f"{p['name']}: {w}" for w in sorted(private & words(" ".join(names(p))))]
+        for f in p["facts"]:
+            found = words(" ".join(str(f.get(k, "")) for k in ("type", "date", "place")))
+            leaks += [f"{p['name']}, {f['type']}: {w}" for w in sorted(private & found) or [" ".join(sorted(n)) for n in full if n <= found]]
+    return out, len(hidden), leaks and ["The name of a living or hidden person is in the shared copy. Nothing was written.", *leaks]
 
 
-def share(path, target):
+def share(path, target, wide=False):
     target = Path(target)
     if target.suffix not in (".json", ".ged"):
         print("OUT must end in .json or .ged")
@@ -311,13 +358,16 @@ def share(path, target):
     if target.exists() and target.samefile(path):
         print("OUT is the tree itself. Give the copy another name.")
         return 2
-    out, hidden, problems = shareable(load(path))
+    out, hidden, problems = shareable(load(path), wide)
     if problems:
         print("\n".join(problems))
         return 1
-    save(target, gedcom.write(out, MARKS) if target.suffix == ".ged" else dump(out))
-    print(f"{target}: {len(out['people'])} people, {hidden} shown only as Living. "
+    text, left = gedcom.write(out, MARKS) if target.suffix == ".ged" else (dump(out), 0)
+    save(target, text)
+    print(f"{target}: {len(out['people'])} people, {hidden} of them blanked. "
           "Names inside photos and file names are not checked.")
+    if left:
+        print(f"{left} step-parent links left out: GEDCOM has no word for them.")
     return 0
 
 
@@ -330,8 +380,12 @@ def bring(path, folder, subject):
     if home.exists() and (load(home)["links"] or any(p.get("name") for p in load(home)["people"])):
         print(f"{home} already holds a tree. Import into an empty folder, then compare the two.")
         return 1
-    text, warning = gedcom.decode(path.read_bytes())
-    tree, left = gedcom.read(text, path.name)
+    try:
+        text, warning = gedcom.decode(path.read_bytes())
+    except ValueError as error:
+        print(error)
+        return 1
+    tree, left, skipped = gedcom.read(text, path.name)
     if not tree["people"]:
         print(f"No people in {path.name}. Is it a GEDCOM file?")
         return 1
@@ -343,8 +397,10 @@ def bring(path, folder, subject):
         if not found:
             return 1
         tree["subject"] = found[0]["id"]
+    living = alive(tree)
     for p in tree["people"]:
-        p["status"] = "unknown" if maybe_living(p) else "dead"
+        p["status"] = "unknown" if p["id"] in living else "dead"
+    private = sum(bool(p.get("private")) for p in tree["people"])
     errors = structure(tree)
     if errors:
         print("The file has errors that a tree cannot hold. Fix them in the program it came from. Nothing was written.")
@@ -361,7 +417,8 @@ def bring(path, folder, subject):
         f"{home}: {len(tree['people'])} people and {len(tree['links'])} links, all grade D until a record is read.", warning,
         f"{len(left)} third birth parents left out. They are in doubts.md." if left else "",
         f"The tree starts from {who}. Another person: import into an empty folder with --subject NAME, or change subject in tree.json.",
-        "Notes, photos and media in the file were not read.", "Next: family.py check"])))
+        f"{private} people are marked private in the file. They stay off every shared copy, like the living." if private else "",
+        f"Not copied, but still in the file: {', '.join(f'{t} {n}' for t, n in skipped.most_common(8))}." if skipped else "", "Next: family.py check"])))
     return 0
 
 
@@ -375,6 +432,8 @@ def init(folder, quiet=False):
         done.append(f"{'kept   ' if path.exists() else 'created'} {path}")
         if not path.exists():
             save(path, text)
+    if any((up / ".git").exists() for up in (folder.resolve(), *folder.resolve().parents)):
+        print("This folder is inside a git repository. Make sure it is a private one before you add names.")
     if not quiet:  # last, so that a cut pipe cannot stop it halfway
         print("\n".join(done))
     return 0
@@ -398,6 +457,68 @@ def logs(folder):
 def entries(path):
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     return [e.strip() for e in re.split(r"^(?=### )", text, flags=re.M) if e.startswith("### ")]
+
+
+def searches(folder):
+    """Every logged search as its fields, with the number and the site."""
+    out = []
+    for path in logs(Path(folder)):
+        for e in entries(path):
+            head = re.match(r"### (\d+)\. (.*?)(?:, \d{4}-\d\d-\d\d)?$", e.splitlines()[0])
+            if head:
+                row = {k.lower(): v.strip() for k, v in re.findall(r"^- (\w+): (.*)$", e, re.M)}
+                out.append({**row, "n": head[1] if path.name == "results.md" else f"{path.stem} {head[1]}", "site": head[2]})
+    return out
+
+
+def one(e):
+    return cut(f"entry {e['n']}, {e['site']}: {e.get('status', '?')}. {e.get('query', '')} -> {e.get('found', '?')}")
+
+
+def following(folder, count):
+    """Rank the gaps: the most people resting on them first, a request that is out last."""
+    tree = load(Path(folder) / "tree.json")
+    if structure(tree):
+        print("The tree has errors. Run family.py check first.")
+        return 1
+    (level, holds, weak), by = proven(tree), {p["id"]: p for p in tree["people"]}
+    done, named, paper, gaps = collections.defaultdict(list), collections.Counter(), collections.defaultdict(set), {}
+    for e in searches(folder):
+        for i in e.get("for", "").split():
+            done[i].append(e)
+    for x in tree["links"]:
+        named[x["child"]] += x["grade"] != "disproved" and x.get("kind", "birth") == "birth"
+    for p in tree["people"]:
+        for f in p.get("facts", []):
+            if f["mark"] == "d":
+                paper[p["id"]].add(f["type"])
+                paper[f.get("with")].add(f["type"])
+    for n, _, x in weak:
+        gap = gaps.setdefault(x["child"], [n, []])
+        gap[1].append(f"{x['grade']} to {by[x['parent']]['name']}. Settles it: {x['settles']}")
+    for i in level:
+        if holds[i] and named[i] < 2 and i not in gaps:
+            gaps[i] = [0, ["One parent named" if named[i] else "No parents named"]]
+
+    def rank(i):
+        sites = {e["site"].casefold() for e in done[i] if e.get("status") == "read"}
+        return bool(done[i]) and done[i][-1].get("status") == "asked", len(sites) >= 5, -gaps[i][0], level[i]
+
+    for n, i in enumerate(sorted(gaps, key=rank)[:count], 1):
+        waiting, tired, rest, _ = rank(i)
+        print(f"{n}. Parents of {by[i]['name']} ({i})." + (f" {-rest} rest on it." if rest else "")
+              + (" WAITING for an answer." if waiting else " Five sites read. Shelve it, or change the method." if tired else ""))
+        for line in gaps[i][1]:
+            print(f"     {line}")
+        print(f"     Record not found yet: {', '.join(t for t in PAPERS if t not in paper[i]) or 'none. Try a brother or sister'}")
+        for e in done[i][-3:]:
+            print(f"     Searched: {one(e)}" + (f" Next: {e['next']}" if e.get("next") else ""))
+    later = sum(not holds[i] and named[i] < 2 and i not in gaps for i in level)
+    if later:
+        print(f"\n{later} more people have a parent missing, but stand above a link that is not proven. Leave them until it is.")
+    if not gaps:
+        print("No gaps. Name more ancestors, or audit a sample: references/verify.md")
+    return 0
 
 
 def brief(folder, wanted):
@@ -424,7 +545,7 @@ def brief(folder, wanted):
         for n, _, x in weak[:5]:
             print(f"  {x['grade']:<2} {by[x['child']]} to {by[x['parent']]}, {n} rest on it. Settles it: {cut(x['settles'])}")
         if weak:
-            print("Do not climb above a C or D.")
+            print("Do not climb above a C or D. What to work on, and what was tried: family.py next")
     done = [e for p in logs(folder) for e in entries(p)]
     print(f"\nLog: {len(done)} entries. The last:")
     for e in done[-3:]:
@@ -453,12 +574,18 @@ def log(a):
         print('Not logged. "Not there" needs --control: a search of the same kind that did find something.\n'
               "Without one, use --status partial.")
         return 1
+    same = lambda e: (e["site"].casefold(), e.get("query", "").casefold(), e.get("status")) == (a.site.casefold(), a.query.casefold(), "read")
+    before = [e for e in searches(a.folder) if same(e)]
+    if before and not a.again:
+        print(f"Not logged. This search was already read to the end: {one(before[-1])}\nTo log it again, say why with --again.")
+        return 1
     path = Path(a.folder) / (a.file or "docs/results.md")
     path.parent.mkdir(parents=True, exist_ok=True)
     old = path.read_text(encoding="utf-8") if path.exists() else ""
     n = max(map(int, re.findall(r"^### (\d+)\.", old, re.M)), default=0) + 1
-    rows = [("Query", a.query), ("Read", a.read), ("Status", a.status), ("Found", a.found or "nothing"),
-            ("Control", a.control or "none, so a zero proves nothing"), ("Link", a.link), ("Next", a.next)]
+    empty = {"asked": "no answer yet", "blocked": "not opened"}.get(a.status)
+    rows = [("For", " ".join(a.about or [])), ("Query", a.query), ("Read", a.read), ("Status", a.status), ("Found", a.found or empty or "nothing"),
+            ("Control", a.control or ("" if empty else "none, so a zero proves nothing")), ("Link", a.link), ("Next", a.next), ("Again", a.again)]
     with path.open("a", encoding="utf-8") as f:
         f.write(f"### {n}. {a.site}, {dt.date.today()}\n" + "".join(f"- {k}: {v}\n" for k, v in rows if v) + "\n")
     print(f"{path}: entry {n}")
@@ -479,11 +606,16 @@ def main():
     s = sub.add_parser("brief")
     s.add_argument("folder")
     s.add_argument("words", nargs="*")
+    s = sub.add_parser("next")
+    s.add_argument("folder")
+    s.add_argument("-n", type=int, default=5, help="how many gaps to show")
     s = sub.add_parser("share")
     s.add_argument("tree")
     s.add_argument("out")
+    s.add_argument("--wide", action="store_true", help="for anyone beyond close family: blank the parents of living people too")
     s = sub.add_parser("log")
     s.add_argument("folder")
+    s.add_argument("--for", dest="about", nargs="+", metavar="ID", help="whose parents or records this was for: P2 P3")
     s.add_argument("--site", required=True)
     s.add_argument("--query", required=True, help="exactly what was typed, filters included")
     s.add_argument("--read", required=True, help='how much was read: "first page, 20 of 134"')
@@ -492,6 +624,7 @@ def main():
     s.add_argument("--control", help="the search that proves this one works, and its result")
     s.add_argument("--link")
     s.add_argument("--next")
+    s.add_argument("--again", help="why a search that was already read is repeated")
     s.add_argument("--file", help="another log, such as docs/inbox/S1.md")
     a = p.parse_args()
     if a.do == "init":
@@ -503,7 +636,9 @@ def main():
     if a.do == "brief":
         return brief(a.folder, a.words)
     if a.do == "share":
-        return share(a.tree, a.out)
+        return share(a.tree, a.out, a.wide)
+    if a.do == "next":
+        return following(a.folder, a.n)
     return log(a)
 
 
