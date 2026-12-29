@@ -2,7 +2,7 @@
 
 The ledger is the project. The tree is an output of it. An agent that finds a record and does not log it has done nothing, because the next agent will open the same book.
 
-**Read the index before the first search. Log each finding as it happens.** If the session is interrupted, what is in the ledger is all that survives.
+**Look before the first search: `family.py brief`, then `family.py brief . NAME`. Log each finding as it happens.** If the session is interrupted, what is in the ledger is all that survives.
 
 ## The files
 

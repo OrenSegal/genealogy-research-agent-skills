@@ -2,6 +2,8 @@
 """Keep a family tree honest: one tree.json, checked by a program instead of by eye.
 
   family.py init FOLDER              start a project: tree.json and the log files, with headers
+  family.py brief FOLDER             start of a session: where the project stands, on one screen
+  family.py brief FOLDER WORD...     what the logs already say about a name, a place or a site
   family.py check tree.json          errors, impossible dates, what is proven, the weakest links
   family.py share tree.json OUT      copy without living people. OUT ends in .json or .ged
   family.py log FOLDER ...           add one search to the log. "log --help" for the fields
@@ -13,6 +15,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,6 +31,7 @@ RECORDS = ("image", "index")
 LIVING_YEARS = 110
 
 FILES = {
+    ".gitignore": ".env\n.cache/\nclosed-sites.json\n",
     "searches.md": "| Place | Site A | Site B |\n|---|---|---|\n",
     "doubts.md": "| # | The question | Version A (and its source) | Version B | Stronger, and why | Settles it |\n"
                  "|---|---|---|---|---|---|\n",
@@ -343,6 +347,74 @@ def init(folder):
     return 0
 
 
+def rows(path):
+    """The filled rows of the tables in a file, without their headers."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    return [x for i, x in enumerate(lines) if x.startswith("|") and x.strip("|- :\t")
+            and not (i + 1 < len(lines) and re.fullmatch(r"[|\-: ]+", lines[i + 1]))]
+
+
+def cut(text, n=200):
+    return text if len(text) <= n else text[:n] + "..."
+
+
+def logs(folder):
+    return [folder / "docs/results.md", *sorted((folder / "docs/inbox").glob("*.md"))]
+
+
+def entries(path):
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    return [e.strip() for e in re.split(r"^(?=### )", text, flags=re.M) if e.startswith("### ")]
+
+
+def brief(folder, wanted):
+    folder = Path(folder)
+    if wanted:
+        fits = lambda text: all(w.casefold() in text.casefold() for w in wanted)
+        found = [(p, e) for p in logs(folder) for e in entries(p) if fits(e)]
+        for p, e in found[-8:]:
+            print(f"{p.relative_to(folder)}\n{cut(e, 1200)}\n")
+        lines = [(n, x) for n in ("searches.md", "doubts.md", "docs/sources.md", "docs/rejected.md", "docs/ask-owner.md")
+                 if (folder / n).exists() for x in (folder / n).read_text(encoding="utf-8").splitlines() if fits(x)]
+        for n, x in lines[:20]:
+            print(f"{n}: {cut(x, 400)}")
+        print(f"\nShown: {min(len(found), 8)} of {len(found)} log entries (the newest), {min(len(lines), 20)} of "
+              f"{len(lines)} other lines. Try the other spellings too.")
+        return 0
+    tree = json.loads((folder / "tree.json").read_text(encoding="utf-8"))
+    errors = structure(tree)
+    if errors:
+        print(f"{len(errors)} errors in tree.json. Run family.py check first.\n")
+    else:
+        by, (level, holds, weak) = {p["id"]: p["name"] for p in tree["people"]}, proven(tree)
+        print(f"{len(by)} people. Proven ancestors: {sum(holds.values()) - 1} of {len(level) - 1}.")
+        for n, _, x in weak[:5]:
+            print(f"  {x['grade']:<2} {by[x['child']]} to {by[x['parent']]}, {n} rest on it. Settles it: {cut(x['settles'])}")
+        if weak:
+            print("Do not climb above a C or D.")
+    done = [e for p in logs(folder) for e in entries(p)]
+    print(f"\nLog: {len(done)} entries. The last:")
+    for e in done[-3:]:
+        status = re.search(r"^- Status: (.+)$", e, re.M)
+        print(f"  {cut(e.splitlines()[0][4:])}{f' [{status[1]}]' if status else ''}")
+    for title, path in (("Open doubts", "doubts.md"), ("Claimed now", "docs/lanes.md")):
+        found = rows(folder / path)
+        print(f"\n{title}: {len(found)}")
+        for x in found[:5]:
+            print("  " + cut(x))
+    read = lambda name, empty: json.loads((folder / name).read_text(encoding="utf-8")) if (folder / name).exists() else empty
+    shut = read(os.environ.get("GENEALOGY_CLOSED_SITES", "closed-sites.json"), {})
+    print(f"\nClosed sites: {', '.join(shut) or 'none'}")
+    print(f"Words waiting for a reader: {sum('reading' not in r for r in read('docs/readings.json', []))}")
+    method = folder / "docs/method.md"
+    if method.exists():
+        text = method.read_text(encoding="utf-8").strip()
+        print(f"\nThe owner's rulings (docs/method.md):\n{text[:2000]}")
+        if len(text) > 2000:
+            print(f"[{len(text) - 2000} more characters. Read the rest of the file: rulings win over the skill]")
+    return 0
+
+
 def log(a):
     if a.status == "read" and not a.found and not a.control:
         print('Not logged. "Not there" needs --control: a search of the same kind that did find something.\n'
@@ -367,6 +439,9 @@ def main():
     sub = p.add_subparsers(dest="do", required=True)
     sub.add_parser("init").add_argument("folder")
     sub.add_parser("check").add_argument("tree")
+    s = sub.add_parser("brief")
+    s.add_argument("folder")
+    s.add_argument("words", nargs="*")
     s = sub.add_parser("share")
     s.add_argument("tree")
     s.add_argument("out")
@@ -386,6 +461,8 @@ def main():
         return init(a.folder)
     if a.do == "check":
         return check(a.tree)
+    if a.do == "brief":
+        return brief(a.folder, a.words)
     if a.do == "share":
         return share(a.tree, a.out)
     return log(a)

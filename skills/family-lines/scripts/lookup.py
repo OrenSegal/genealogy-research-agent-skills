@@ -2,7 +2,7 @@
 """Find and run the bundled lookup scripts, with this skill's site rules enforced.
 
   lookup.py find WORD...            commands that match every word ("hungarian names")
-  lookup.py list                    every command
+  lookup.py list                    every command (very long: use find)
   lookup.py SCRIPT COMMAND [...]    run one ("--help" after either one works)
   lookup.py sites                   sites closed for this project, and why
   lookup.py reopen HOST             reopen one. Only when the owner said so
@@ -10,7 +10,9 @@
 What it enforces, whatever the bundled script does by itself:
   - only published APIs are called. For any other page it prints the address, for the owner to open
   - a 403, a 429 or a bot check closes the site for every agent that works in this folder
-  - one honest user agent, and at least a second between requests
+  - one honest user agent, and at least a second between requests (www.loc.gov: five)
+  - keys come from .env in the current folder (or the file named in GENEALOGY_ENV). Each goes only to
+    its own site, and no bundled script ever sees one. "archives.py keys" lists them
 
 Closed sites are kept in closed-sites.json in the current folder (or the file named in
 GENEALOGY_CLOSED_SITES). Run it from the folder of the family project. Python 3.10+, no packages.
@@ -37,20 +39,34 @@ AGENT = "family-lines-skill/1.0"
 # Published APIs: the site, or the maker of the software it runs, documents them for programs.
 # Everything else is a page for people. To add one, read its terms first.
 APIS = (
-    "api.digitalnz.org/", "api.europeana.eu/", "api.nb.no/", "api.openarch.nl/", "api.pdok.nl/",
+    "api.digitalnz.org/", "api.dp.la/v2/items", "api.europeana.eu/", "api.govinfo.gov/", "api.nb.no/",
+    "api.openarch.nl/", "api.pdok.nl/", "api.repo.nypl.org/api/v2/",
     "api.wellcomecollection.org/", "api3.geo.admin.ch/", "archive.org/advancedsearch.php",
-    "archive.org/metadata/", "arquivo.pt/textsearch", "catalog.hathitrust.org/api/",
+    "archive.org/metadata/", "arquivo.pt/textsearch", "catalog.archives.gov/api/v2/",
+    "catalog.hathitrust.org/api/",
     "data.riksarkivet.se/api/", "de.wikisource.org/w/api.php", "deces.matchid.io/deces/api/",
     "en.wikipedia.org/w/api.php", "en.wikisource.org/w/api.php", "gaia.inegi.org.mx/wscatgeo/",
     "geo.api.gouv.fr/", "geo.api.vlaanderen.be/", "geocoding.geo.census.gov/geocoder/",
     "informationwanted.org/api/", "jpsearch.go.jp/api/", "json.geoapi.pt/", "jsru.kb.nl/sru/",
     "kramerius5.nkp.cz/search/api/", "kulturarvsdata.se/ksamsok/", "libris.kb.se/xsearch",
-    "lobid.org/", "nominatim.openstreetmap.org/search", "openlibrary.org/search.json",
+    "loc-sanborn-maps.s3.us-west-2.amazonaws.com/", "lobid.org/", "nominatim.openstreetmap.org/search", "openlibrary.org/search.json",
     "pleiades.stoa.org/", "query.wikidata.org/sparql", "raw.githubusercontent.com/HTR-United/",
     "services.dnb.de/sru/", "servicodados.ibge.gov.br/api/", "www.data.qld.gov.au/api/",
     "www.dhi.ac.uk/api/", "www.idref.fr/Sru/",
     "www.loc.gov/", "www.thegazette.co.uk/", "www.wikidata.org/w/api.php", "zenodo.org/api/",
 )
+
+
+# Site: the name in .env, and the header the site reads it from. "?wskey" is a part of the address.
+KEYS = {
+    "www.loc.gov": ("LOC_USER_AGENT", "User-Agent", "{}"),
+    "api.dp.la": ("DPLA_API_KEY", "Authorization", "{}"),
+    "catalog.archives.gov": ("NARA_API_KEY", "X-Api-Key", "{}"),
+    "api.govinfo.gov": ("GOVINFO_API_KEY", "X-Api-Key", "{}"),
+    "api.repo.nypl.org": ("NYPL_API_TOKEN", "Authorization", 'Token token="{}"'),
+    "api.europeana.eu": ("EUROPEANA_API_KEY", "?wskey", "{}"),
+}
+GAP = {"www.loc.gov": 5}  # seconds between requests. One second for the rest
 
 
 class Stop(BaseException):
@@ -80,6 +96,50 @@ def save(sites):
     tmp = closed_file().with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(sites, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     tmp.replace(closed_file())
+
+
+def env_file():
+    return Path(os.environ.get("GENEALOGY_ENV", ".env"))
+
+
+def keys():
+    """The keys in .env, or in the environment, by name. Never print what this returns."""
+    found = {}
+    if env_file().is_file():
+        for line in env_file().read_text(encoding="utf-8").splitlines():
+            name, eq, value = line.strip().removeprefix("export ").partition("=")
+            if eq and not name.startswith("#"):
+                found[name.strip()] = value.strip().strip("\"'")
+    names = [k[0] for k in KEYS.values()]
+    found.update({n: os.environ[n] for n in names if os.environ.get(n)})
+    return {n: found[n] for n in names if found.get(n)}
+
+
+def sign(request, have):
+    """Add the site's own key. A header added this way is not sent on when the site redirects."""
+    p = urllib.parse.urlsplit(request.full_url)
+    name, where, shape = KEYS.get(p.hostname, ("", "", ""))
+    if name not in have or p.scheme != "https":
+        return
+    if where.startswith("?"):
+        query = [(k, v) for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=True) if k != where[1:]]
+        request.full_url = p._replace(query=urllib.parse.urlencode([*query, (where[1:], have[name])])).geturl()
+    else:
+        request.add_unredirected_header(where, shape.format(have[name]))
+
+
+def pace(host):
+    """Wait for this site's turn. The last request is remembered between runs."""
+    mark = Path(tempfile.gettempdir()) / f"family-lines-{host}.last"
+    try:
+        past = time.time() - mark.stat().st_mtime
+        time.sleep(min(max(0, GAP.get(host, 1) - past), GAP.get(host, 1)))
+    except OSError:
+        pass
+    try:
+        mark.touch()
+    except OSError:  # another user of this computer made the file: wait the full time
+        time.sleep(GAP.get(host, 1))
 
 
 def check(url):
@@ -127,21 +187,30 @@ def windows():
 
 def guard():
     """Put the rules under every request that urllib makes, redirects included."""
-    real, last = urllib.request.OpenerDirector.open, [0.0]
+    real, have = urllib.request.OpenerDirector.open, keys()
+    for name in have:
+        os.environ.pop(name, None)  # so that a bundled script cannot print one
 
     def opened(self, request, data=None, *args, **kwargs):
         if isinstance(request, str):
             request = urllib.request.Request(request, data)
             data = None
-        check(request.full_url)
+        url = request.full_url
+        check(url)
         request.add_header("User-Agent", AGENT)
-        time.sleep(max(0, last[0] + 1 - time.monotonic()))
-        last[0] = time.monotonic()
+        sign(request, have)
+        pace(urllib.parse.urlsplit(url).hostname)
         try:
-            return real(self, request, data, *args, **kwargs)
+            answer = real(self, request, data, *args, **kwargs)
+            if request.full_url != url:
+                answer.url = url
+            return answer
         except urllib.error.HTTPError as error:
-            close(request.full_url, error)
+            error.url = error.filename = url
+            close(url, error)
             raise
+        finally:
+            request.full_url = url
 
     urllib.request.OpenerDirector.open = opened
     windows()

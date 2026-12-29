@@ -47,6 +47,8 @@ A zero on these sites often means the search did not work.
 ## Who may search what
 
 - **FamilySearch.** Its terms limit automatic use. The kit leaves the whole site to people. In our project the owner signed in and let the agent read search lists and film images, one page at a time, and never record or tree pages. The owner decides which, and it goes in `docs/method.md`.
-- **US National Archives catalogue.** Its `robots.txt` forbids tools on the search (checked 28 December 2026). The owner searches.
-- **Library of Congress.** It often answers a program with a block. The kit above has a tool for its open data sets and explains how to ask the library for access. Its offline tests pass. We have not used it on the live services.
+- **FreeBMD.** Its terms allow access "only permitted manually via the search page" and forbid front ends that fill in the search. Give the owner the words to type, not a ready-made link. The kit reports the same rule for FreeCEN and FreeREG.
+- **Matricula, ScotlandsPeople, Archion, Filae.** Their terms forbid automatic use. The owner opens the pages. (kit)
+- **US National Archives catalogue.** Its `robots.txt` forbids tools on the search page (checked 28 December 2026). With a free key, `archives.py nara` may search through the official API. Without one the owner searches.
+- **Library of Congress.** It blocks programs that it does not know. How to ask for access, and what is open without it: `references/lookups.md`.
 - **A tool's refusal may not be a person's.** Several sites that refused our tools opened normally for the owner. Hand over the address.

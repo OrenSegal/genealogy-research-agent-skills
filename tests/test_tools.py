@@ -1,6 +1,6 @@
 """Offline tests. python3 -m unittest discover -s tests"""
 import copy, contextlib, http.server, io, json, os, re, subprocess, sys, tempfile, threading, unittest
-import urllib.request
+import urllib.request, urllib.response
 from pathlib import Path
 from unittest import mock
 
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import catalog, family, lookup, page  # noqa: E402
+import archives, catalog, family, lookup, page, readings  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -147,6 +147,24 @@ class Family(Base):
         self.assertEqual((self.dir / "doubts.md").read_text(), "mine")
         self.assertEqual(family.structure(json.loads((self.dir / "tree.json").read_text())), [])
 
+    def test_the_brief_shows_what_is_open_and_finds_old_searches(self):
+        quiet(family.init, self.dir)
+        self.file()
+        with (self.dir / "doubts.md").open("a") as f:
+            f.write("| 1 | Which Mor? | one | two | one | his marriage |\n")
+        for name in ("Almasi", "Varga"):
+            with mock.patch.object(sys, "argv", ["family.py", "log", str(self.dir), "--site", "Index", "--query", name,
+                                                 "--read", "all", "--status", "partial"]):
+                quiet(family.main)
+        out = quiet(family.brief, self.dir, [])[1]
+        for text in ("Proven ancestors: 1 of 5", "Peter Almasi to Mor Almasi", "2 entries", "Open doubts: 1",
+                     "Claimed now: 0", "Rulings by the owner"):
+            self.assertIn(text, out)
+        self.assertNotIn("Which record", out)
+        out = quiet(family.brief, self.dir, ["varga"])[1]
+        self.assertIn("### 2.", out)
+        self.assertNotIn("### 1.", out)
+
     def test_a_zero_without_a_control_is_not_logged_as_read(self):
         def log(*more):
             args = ["family.py", "log", str(self.dir), "--site", "Index", "--query", "Almasi", "--read", "all", *more]
@@ -246,6 +264,130 @@ class Gate(Base):
         Path(f.name).unlink()
 
 
+class Keys(Base):
+    """What leaves the computer, seen one step before the network."""
+
+    def setUp(self):
+        super().setUp()
+        self.sent, self.reply = [], {}
+        env = self.dir / ".env"
+        env.write_text("# mine\n" + "".join(f'{k[0]}="secret-{k[0]}"\n' for k in lookup.KEYS.values()))
+
+        def send(_, request, data=None, *args, **kwargs):
+            self.sent.append((request.full_url, dict(request.headers), dict(request.unredirected_hdrs)))
+            body = self.reply if isinstance(self.reply, bytes) else json.dumps(self.reply).encode()
+            return urllib.response.addinfourl(io.BytesIO(body), {}, request.full_url, 200)
+
+        for p in (mock.patch.object(lookup, "pace"), mock.patch.object(urllib.request.OpenerDirector, "open", send),
+                  mock.patch.dict(os.environ, {"GENEALOGY_CLOSED_SITES": str(self.dir / "closed.json"),
+                                               "GENEALOGY_ENV": str(env)})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def run_it(self, *argv):
+        with contextlib.redirect_stderr(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")) as err:
+            code, out = quiet(archives.main, list(argv))
+            err.seek(0)
+            return code, out + err.read()
+
+    def test_a_key_goes_only_to_its_own_site_and_not_on_a_redirect(self):
+        lookup.guard()
+        for host, (name, where, _) in lookup.KEYS.items():
+            path = next(a for a in lookup.APIS if a.startswith(host + "/"))
+            answer = urllib.request.urlopen(f"https://{path}?wskey=api2demo")
+            url, headers, once = self.sent[-1]
+            self.assertIn("secret-" + name, url + str(once))
+            self.assertEqual(str(self.sent[-1]).count("secret-"), 1)
+            self.assertNotIn("secret", str(headers) + answer.url)
+        urllib.request.urlopen("https://api.openarch.nl/x")
+        urllib.request.urlopen("http://www.loc.gov/x")
+        self.assertNotIn("secret", str(self.sent[-2:]))
+
+    def test_a_script_cannot_see_a_key(self):
+        with mock.patch.dict(os.environ, {"EUROPEANA_API_KEY": "secret"}):
+            lookup.guard()
+            self.assertNotIn("EUROPEANA_API_KEY", os.environ)
+
+    def test_the_list_of_keys_does_not_print_them(self):
+        code, out = self.run_it("keys")
+        self.assertEqual((code, out.count("have ")), (0, len(lookup.KEYS)))
+        self.assertNotIn("secret", out)
+        self.assertEqual(set(archives.ABOUT), {k[0] for k in lookup.KEYS.values()})
+
+    def test_each_search_reads_its_answer(self):
+        for name, reply in {
+            "nara": {"body": {"hits": {"total": {"value": 9}, "hits": [{"_source": {"record": {"naId": 7, "title": "Roll"}}}]}}},
+            "govinfo": {"count": 9, "results": [{"title": "Roll", "packageId": "P"}]},
+            "dpla": {"count": 9, "docs": [{"sourceResource": {"title": ["Roll"], "date": [{"displayDate": "1890"}]}}]},
+            "nypl": {"nyplAPI": {"response": {"numResults": "9", "result": {"title": "Roll"}}}},
+        }.items():
+            self.reply = reply
+            code, out = self.run_it(name, "Almasi")
+            self.assertEqual(code, 0, out)
+            self.assertIn("Roll", out)
+            self.assertIn("1 of 9", out)
+
+    def test_a_page_or_an_unknown_shape_is_not_a_zero(self):
+        for self.reply in (b"<html>", {}):
+            for name in archives.SEARCH:
+                code, out = self.run_it(name, "Almasi")
+                self.assertEqual(code, 2, name)
+                self.assertIn("not a zero", out)
+
+    def test_no_key_no_request(self):
+        (self.dir / ".env").write_text("")
+        self.assertEqual(self.run_it("nara", "Almasi")[0], 2)
+        self.assertEqual(self.sent, [])
+
+    def test_the_sheets_of_a_map_come_in_order(self):
+        self.reply = b'<L xmlns="x"><C><Key>m_10.jpg</Key></C><C><Key>m_2.jpg</Key></C></L>'
+        out = self.run_it("maps", "--state", "Illinois", "--sheets", "m")[1]
+        self.assertLess(out.index("m_2"), out.index("m_10"))
+
+
+class Pace(Base):
+    def test_the_wait_lasts_between_runs(self):
+        with mock.patch.object(lookup.tempfile, "gettempdir", return_value=str(self.dir)), \
+                mock.patch.object(lookup.time, "sleep") as sleep:
+            lookup.pace("www.loc.gov")
+            sleep.assert_not_called()
+            lookup.pace("www.loc.gov")
+            self.assertGreater(sleep.call_args[0][0], 4)
+
+
+class Readings(Base):
+    def run_it(self, *argv):
+        with contextlib.redirect_stderr(io.TextIOWrapper(io.BytesIO(), encoding="utf-8")):
+            return quiet(readings.main, [argv[0], str(self.dir), *argv[1:]])
+
+    def add(self, line, box="0.1,0.1,0.2,0.1"):
+        (self.dir / "s.png").write_bytes(b"scan")
+        return self.run_it("add", "--image", "s.png", "--source", "S4", "--box", box, "--line", line)[0]
+
+    def test_a_word_needs_a_mark_and_a_box_on_the_picture(self):
+        for line in ("Johann Kempen", "[a|b] and [?c]"):
+            self.assertEqual(self.add(line), 1, line)
+        self.assertEqual(self.add("[?Kempen]", "310,520,40,20"), 1)
+        for line in ("[?Kempen]", "[Kempen|Kampen]", "[illegible]"):
+            self.assertEqual(self.add(line), 0, line)
+
+    def test_the_person_reads_before_the_agents_readings_show(self):
+        self.add("Johann [Kempen|Kampen] <b>")
+        self.assertEqual(self.run_it("sheet")[0], 0)
+        text = (self.dir / "readings.html").read_text(encoding="utf-8")
+        before, after = text.split("<details>")
+        self.assertNotIn("Kampen", before)
+        self.assertIn("Kampen or Kempen", after)
+        self.assertNotIn("<b>", after)
+
+    def test_a_new_answer_keeps_the_old_one(self):
+        self.add("[?Kempen]")
+        for word in ("Kempen", "Kampen"):
+            self.assertEqual(self.run_it("settle", "1", word, "--by", "Dana")[0], 0)
+        row = readings.load(self.dir)[1][0]
+        self.assertEqual((row["reading"], row["earlier"][0]["reading"]), ("Kampen", "Kempen"))
+
+
 REAL_APIS = lookup.APIS
 
 
@@ -254,7 +396,7 @@ class Repo(unittest.TestCase):
         self.assertEqual(json.loads(lookup.CATALOG.read_text(encoding="utf-8")), catalog.build())
 
     def test_every_offline_script_starts(self):
-        for name in ("family.py", "lookup.py"):
+        for name in ("family.py", "lookup.py", "archives.py", "readings.py"):
             r = subprocess.run([sys.executable, "-B", str(SKILL / "scripts" / name), "--help"], capture_output=True)
             self.assertEqual(r.returncode, 0, name)
 

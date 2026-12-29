@@ -6,7 +6,7 @@ The text of this skill is in our own words, from our own project's method and lo
 
 `scripts/vendor/genealogy-agent-skills/` holds 59 scripts by **Jacob Cuthbertson** ([ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills)), copyright 2026, Apache License 2.0, unchanged, with his `LICENSE` and `NOTICE`. That folder's parent has a README with the version and the two scripts left out. The list in `scripts/catalog.json` takes its descriptions from them.
 
-`scripts/family.py` and `scripts/lookup.py` are ours, MIT.
+`scripts/family.py`, `scripts/lookup.py`, `scripts/archives.py`, `scripts/readings.py` and `scripts/page.py` are ours, MIT.
 
 ## Ideas
 
@@ -36,10 +36,13 @@ We went back to `kravtsovd/agentic-genealogy` the same day and read its English 
 
 On 28 December 2026 we read the coordinator script, the archive playbook and part of the workflow guide of `starl3xx/ethical-genealogy-agent-kit`. From it come: one shared stop for a site that refuses, refusing to log a zero with no control search, and the notes marked **kit** in `references/site-notes.md`. We copied none of its code. We ran its own offline tests, which passed, and did not use its tools on a live site.
 
+On 29 December 2026 we read it again at version 1.0.24. From it come: the free keys and the addresses of those APIs, the open storage of the fire insurance maps, the wrong key that looks like an answer, settling one generation before the next, the rules for short lives, the marks for doubtful words with a page where a person reads them, and the list of sites whose terms forbid programs. The code is our own. We checked FreeBMD's terms and the years GovInfo covers through a web search, not on the pages themselves. The wording of the letter to the Library of Congress is lightly changed from one its author published.
+
 ## Rules we deliberately did not take
 
 - Retrying a refused fetch with a different user agent, plain HTTP, or a mirror. A refusal of the tool may not be a refusal of a person, so the owner tries it in their own browser.
 - Scripted searching or scraping of search engines and grave sites.
 - Deleting answered negatives or superseded notes to keep files tidy.
+- Searching the National Archives through the address its own web page uses, when there is no key.
 - Deciding a match without the owner's confirmation.
 - Stating confidence as a percentage.

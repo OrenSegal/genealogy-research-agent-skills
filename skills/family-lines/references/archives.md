@@ -4,7 +4,7 @@ A starting list, not a complete one. What each site holds is general knowledge, 
 
 **Access**, tested once by command line on 27 December 2026:
 - **opens**: the front page loaded. That is not permission. Read the terms before searching with an agent.
-- **owner**: the site refused the tool or showed a bot check. The owner opens it in their own browser.
+- **owner**: the site refused the tool, showed a bot check, or has terms that forbid tools (`references/site-notes.md`). The owner opens it in their own browser.
 
 Neither word says whether records are free. Many of these sites need an account or a payment for details.
 
@@ -22,13 +22,13 @@ Neither word says whether records are free. Many of these sites need an account 
 
 | Site | For | Access |
 |---|---|---|
-| https://catalog.archives.gov/ | US National Archives catalogue. Its rules forbid tools on the search | owner |
+| https://catalog.archives.gov/ | US National Archives catalogue. Its rules forbid tools on the search page. `archives.py nara` with a free key | owner |
 | https://www.archives.gov/research/census | US census: what exists and where | opens |
 | https://heritage.statueofliberty.org/ | New York arrivals | owner |
 | https://stevemorse.org/ | Better search forms for arrivals and census | owner |
 | https://www.uscis.gov/records/genealogy | US naturalisation and immigrant files, by paid request | opens |
 | https://www.ssa.gov/foia/request.html | US Social Security applications, by paid request. They ask for both parents' names | owner |
-| https://www.loc.gov/collections/chronicling-america/ | US newspapers | owner |
+| https://www.loc.gov/collections/chronicling-america/ | US newspapers. Tools need the library's permission: `references/lookups.md` | owner |
 | https://www.freedmensbureau.com/ , https://www.slavevoyages.org/ | Freed people after the Civil War; slave-trade voyages | opens |
 | https://recherche-collection-search.bac-lac.gc.ca/eng/ | Library and Archives Canada | owner |
 
@@ -36,10 +36,10 @@ Neither word says whether records are free. Many of these sites need an account 
 
 | Site | For | Access |
 |---|---|---|
-| https://www.freebmd.org.uk/ , https://www.freecen.org.uk/ , https://www.freereg.org.uk/ | Free indexes: civil registration, census, parish registers | opens |
+| https://www.freebmd.org.uk/ , https://www.freecen.org.uk/ , https://www.freereg.org.uk/ | Free indexes: civil registration, census, parish registers | owner |
 | https://www.gro.gov.uk/gro/content/ | Certificates for England and Wales | opens |
 | https://discovery.nationalarchives.gov.uk/ | UK National Archives catalogue | not tested: service unavailable that day |
-| https://www.scotlandspeople.gov.uk/ | Scottish civil, church and census records | opens |
+| https://www.scotlandspeople.gov.uk/ | Scottish civil, church and census records | owner |
 | https://www.irishgenealogy.ie/ | Irish civil records and some church records, free | owner |
 | https://registers.nli.ie/ | Images of Irish Catholic registers | owner |
 | https://nationalarchives.ie/ | Irish census and wills | opens |
@@ -52,8 +52,8 @@ Neither word says whether records are free. Many of these sites need an account 
 | https://www.openarchieven.nl/ | Dutch records, with a public API (https://api.openarch.nl/) | opens |
 | https://www.wiewaswie.nl/ | Dutch civil records | owner |
 | https://francearchives.gouv.fr/ , https://archives.paris.fr/ | France: the national portal (each department has its own site), and Paris | opens |
-| https://data.matricula-online.eu/ | Catholic registers: Austria, Germany and neighbours. Images | opens |
-| https://www.archion.de/ | German Protestant registers. Paid | opens |
+| https://data.matricula-online.eu/ | Catholic registers: Austria, Germany and neighbours. Images | owner |
+| https://www.archion.de/ | German Protestant registers. Paid | owner |
 | https://www.compgen.de/ , https://www.archivportal-d.de/ | German society databases; German archive catalogue | opens |
 | https://www.digitalarkivet.no/ | Norway | opens |
 | https://sok.riksarkivet.se/ | Sweden | owner |

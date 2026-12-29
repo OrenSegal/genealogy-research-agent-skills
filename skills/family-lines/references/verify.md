@@ -51,7 +51,9 @@ The usual finding: almost the entire tree hangs on a handful of links, in the re
 
 ## Reading old handwriting
 
-- Transcribe what is written, not what you expect. Mark unclear letters `[?]` and keep the original spelling in the log alongside the normalised name.
+- Transcribe what is written, not what you expect. Keep the original spelling in the log alongside the normalised name.
+- **Never fill in a word you cannot read.** Mark it in the line: `[?]` one letter, `[?Kempen]` a doubtful word, `[Kampen|Kempen]` two readings, `[illegible]` nothing. A likely surname or village is the easiest thing to invent.
+- **A name, place or date with an open mark cannot carry an A or B link.** Give it to the owner: `scripts/readings.py add`, then `sheet`. The page shows the word enlarged and its whole line, and asks what they read before it shows your readings. Record the answer with `settle` and the reader's name. "Illegible" is a good answer.
 - Learn the scribe's own letterforms from the same page: find a word you are sure of and compare letters against it.
 - Latin abbreviations, local month names, and double-dating at new year all mislead; so do pre-printed forms where the clerk wrote in a different column than expected.
 - Record the archive, film, book, page and act number at the moment you read it. Reconstructing a citation later is expensive and often impossible.
@@ -90,6 +92,8 @@ Keep the precision the record gives. Never fill in a missing month, never averag
 Watch for: Julian against Gregorian, feast days used as dates, Latin `7br`–`10br` meaning September to December, baptism or registration date standing in for birth, and Hebrew dates beginning at sunset so that two Gregorian days are possible.
 
 ## Corrections
+
+**You do not correct an original record.** It says what it says. When it disagrees with other records, keep its words, write the conflict in `doubts.md` with both versions, and say which is stronger and why. An explanation that fits everything is still a guess until a record supports it. For a public tree, give the owner the evidence. They decide whether to write to its author.
 
 A correction keeps both readings, with the date and the reason, and then **re-checks every person, search and export that depended on the old one**. A later amendment written on a record is part of that record, not a second source.
 

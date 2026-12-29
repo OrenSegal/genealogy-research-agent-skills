@@ -84,3 +84,14 @@ A mystery card carries: the question in one line, its priority, its era and regi
 - Block a photograph from publishing until its metadata is stripped.
 - Put a relative's submission (a document, a correction, a new person) in quarantine until someone reviews it. A page that writes straight into the tree is a page that will be vandalised, or worse, politely filled with guesses.
 - Write the living-status check twice, independently, and compare the two. It is the one check whose failure cannot be taken back.
+
+## Short lives
+
+A few sentences about a person, for the page or a gift.
+
+- Write one only for a person whose links down to the subject all hold (`family.py check`). For anyone else, say in the first sentence what is not proven.
+- Every sentence rests on a fact in `tree.json` or an entry in the log. No invented scenes, feelings, talk or weather. Quotation marks are for words in a document.
+- Show the doubt in the sentence: "the register says", "probably, because", "we do not know".
+- What life was like in that town and trade needs its own source.
+- Living people get no life story without their own yes. `references/privacy.md`.
+- Then read it again beside the sources: every name, date, age and relationship.
