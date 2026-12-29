@@ -103,6 +103,10 @@ Paper in a closed archive, a parish office that answers letters only, a register
 - **Marriage**: look in the bride's parish or town first. A marriage inquiry, banns or licence is not a marriage.
 - **Census**: the "children born / children living" columns name the size of a family you have not found yet. A household that states no relationships names co-residents, not kin.
 - **Children's own records**: each child's birth entry can name grandparents and the parents' places of origin.
+- **Gravestones**: *relict of* means the husband died first. *Consort of* usually means he was still alive. "In the 75th year of his age" means he was 74. A lodge or society sign points to that society's own files.
+- **Newspapers**: a wife is often "Mrs." with her husband's first name. A weekly that copied a daily also copied "yesterday", so count from the first paper. Look for the family's notice of thanks in the two weeks after a funeral. A name split at the end of a line has to be searched in two halves.
+- **Lists of owners**, such as land maps, leave out tenants. A zero there does not mean the family was not in the village.
+- **A burned courthouse** seldom burned everything. Look for the copy that another office kept: state tax lists, appeals to a higher court, deeds recorded again, petitions.
 - **A family bible** with entries older than its printing year is a later copy, not a contemporary record.
 - **Photographs**: scan both sides, date by format, mount and card back, and never write on them.
 

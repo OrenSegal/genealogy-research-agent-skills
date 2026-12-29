@@ -111,7 +111,7 @@ Read a file when its row applies, and only the section you need: `grep -n '^## '
 | `references/sources.md` | Choosing what kind of record to search, and how |
 | `references/archives.md` | Choosing a site: main archives by country, with links and who can open them |
 | `references/site-notes.md` | Before the first search on a site: false zeros and what works instead |
-| `references/regions.md` | Hungary, Germany, Jewish Baghdad, Bengal. Also how to label a guide of your own |
+| `references/regions.md` | Hungary, Germany, Jewish Baghdad, Bengal. A table of dates for the US, Britain, Ireland and Poland: when a record can exist at all. Also how to label a guide of your own |
 | `references/lookups.md` | Using the bundled lookup scripts, and how far to trust them |
 | `references/orchestration.md` | Running more than one agent, or picking a model, or handing over |
 | `references/page.md` | Building or changing the family-facing page, or writing a short life of a person |

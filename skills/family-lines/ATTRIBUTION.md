@@ -40,6 +40,8 @@ On 29 December 2026 we read it again at version 1.0.24. From it come: the free k
 
 The same day the owner gave us a long research prompt. We do not know who wrote it or its licence, so we took ideas only, in our own words: two questions for each link and the weaker answer as the grade, connecting neither of two equal candidates, C at best for a father named only later and for an open conflict, how far to trust a clan book, what a region guide must answer, and what makes a line finished.
 
+Also that day the owner gave us the research playbook of another family's private project. It shows no licence, so we took ideas only, in our own words, and nothing about that family. It builds on `genealogy-harness`, `autoresearch-genealogy` and `genealogy-agent-skills`, all listed above. From it come: writing down what would prove a link wrong, never putting the answer in a question, late registration of a whole family, the notes on gravestones, newspapers, owners' lists and burned courthouses, and two notes marked **playbook**. It also suggested the table of dates in `references/regions.md`. We kept only the dates that a web search supported, and corrected one: Virginia's gap starts about 1897, not 1896.
+
 ## Rules we deliberately did not take
 
 - Counting what a living relative knows first-hand as proof. Here it is Bf, a strong lead.
@@ -50,3 +52,5 @@ The same day the owner gave us a long research prompt. We do not know who wrote 
 - Searching the National Archives through the address its own web page uses, when there is no key.
 - Deciding a match without the owner's confirmation.
 - Stating confidence as a percentage.
+- Showing living people's names and birth years in a copy that is shared.
+- A script that keeps searching a site through the owner's signed-in browser while nobody watches.

@@ -13,6 +13,7 @@ Every link answers two questions. **Does the record say X is the child of Y? And
 - The candidate did not die as a child, or marry someone else.
 - Two people fit equally well? Connect neither. Write both in `doubts.md`.
 - Namesakes: how many men of that name and era lived in that town? Search the index for the name alone and count. If you cannot say how many there were, the identity is not clear, and the link is C.
+- You can say what would prove the link wrong, and you looked for it. Write it with the link.
 - The record names the parent **as the parent**. A census household that states no relationships names people who lived together, not a family.
 
 **Sequence**
@@ -59,6 +60,7 @@ The usual finding: almost the entire tree hangs on a handful of links, in the re
 - Transcribe what is written, not what you expect. Keep the original spelling in the log alongside the normalised name.
 - **Never fill in a word you cannot read.** Mark it in the line: `[?]` one letter, `[?Kempen]` a doubtful word, `[Kampen|Kempen]` two readings, `[illegible]` nothing. A likely surname or village is the easiest thing to invent.
 - **A name, place or date with an open mark cannot carry an A or B link.** Give it to the owner: `scripts/readings.py add`, then `sheet`. The page shows the word enlarged and its whole line, and asks what they read before it shows your readings. Record the answer with `settle` and the reader's name. "Illegible" is a good answer.
+- For a table, cut out the entry with the column headings and one row on each side. A row read alone slips into its neighbour.
 - Learn the scribe's own letterforms from the same page: find a word you are sure of and compare letters against it.
 - Latin abbreviations, local month names, and double-dating at new year all mislead; so do pre-printed forms where the clerk wrote in a different column than expected.
 - Record the archive, film, book, page and act number at the moment you read it. Reconstructing a citation later is expensive and often impossible.
@@ -84,6 +86,8 @@ Grade **per claim, not per record**. One record can be strong evidence for a dat
 - A guardian, a later marriage, or a shared household does not establish parentage. Record the tie as the record states it: birth, adoptive, step, guardian, household.
 - **Children are named after children who died.** Before accepting that two records are one person, search the death register for the birth year and the two years after it.
 - For siblings, prove **each** shared parent. Compute cousin terms from the chain of parent-child links, never from ages or from position on a chart.
+- **Brothers and sisters registered in one year** are more often a late registration of the whole family than twins. Look for the real dates elsewhere.
+- **Death papers made by the Nazi authorities** can give a false date or cause. Look for a source that does not come from them.
 - Two records whose implied birth years are more than about ten years apart are usually two people, but a gap alone proves nothing either way.
 - **Before searching, predict which result would favour which candidate.** A trait both candidates share favours neither, however satisfying it feels.
 - Do not trust a site's own match score, confidence bar, or "47 researchers agree".
