@@ -20,7 +20,7 @@ It is written in the open skill format that Claude, Codex, Cursor, Gemini CLI, C
 **In a terminal**, for any of those agents (needs [Node.js](https://nodejs.org)):
 
 ```bash
-npx skills add OrenSegal/genealogy-research-agent-skills -g
+npx skills add OrenSegal/stemfast -g
 ```
 
 It asks which agents you use. Leave out `-g` to install for one project only.
@@ -28,7 +28,7 @@ It asks which agents you use. Leave out `-g` to install for one project only.
 **In Claude Code**, install the plugin. It adds the commands below:
 
 ```
-/plugin install stemfast --marketplace OrenSegal/genealogy-research-agent-skills
+/plugin install stemfast --marketplace OrenSegal/stemfast
 ```
 
 **Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.

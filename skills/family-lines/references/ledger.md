@@ -146,7 +146,7 @@ People hold their own facts. Links are separate, because the grade, the reason a
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
 
-A complete invented example is in the [skill's repository](https://github.com/OrenSegal/genealogy-research-agent-skills/blob/main/examples/tree.json).
+A complete invented example is in the [skill's repository](https://github.com/OrenSegal/stemfast/blob/main/examples/tree.json).
 
 ## Starting a project that has no ledger
 
