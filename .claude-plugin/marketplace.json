@@ -1,12 +1,17 @@
 {
   "name": "genealogy-research",
-  "description": "A skill for researching a family tree carefully.",
-  "owner": {"name": "Oren Segal"},
+  "description": "Stemfast: family history that holds.",
+  "owner": {
+    "name": "Oren Segal"
+  },
   "plugins": [
     {
-      "name": "family-lines",
+      "name": "stemfast",
       "source": "./",
-      "description": "Research a family tree carefully: interview, search, check every link, keep a log."
+      "description": "Family history that holds. Research a tree from archives, check every parent link, log every search, and build a page the family will open."
     }
-  ]
+  ],
+  "renames": {
+    "family-lines": "stemfast"
+  }
 }

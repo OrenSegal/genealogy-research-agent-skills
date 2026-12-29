@@ -1,6 +1,8 @@
-# Genealogy research skill
+# Stemfast
 
-Teaches an AI agent to research a family tree without fooling you or itself.
+**Family history that holds.** Teaches an AI agent to research a family tree without fooling you or itself.
+
+A *stem* is a line of descent. *Fast* means it does not come loose.
 
 An agent asked for your great-grandfather will find one. Often he is another man with the same name, and everything above him belongs to another family. This skill makes the agent check every parent and child link, say how sure it is, and write down every search so none is done twice. It comes from building two real family trees.
 
@@ -23,10 +25,10 @@ npx skills add OrenSegal/genealogy-research-agent-skills -g
 
 It asks which agents you use. Leave out `-g` to install for one project only.
 
-**In Claude Code** you can also type:
+**In Claude Code**, install the plugin. It adds the commands below:
 
 ```
-/plugin install family-lines --marketplace OrenSegal/genealogy-research-agent-skills
+/plugin install stemfast --marketplace OrenSegal/genealogy-research-agent-skills
 ```
 
 **Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.
@@ -37,9 +39,19 @@ Make a private folder for your family and open your agent there. In the Claude a
 
 > Use the family-lines skill and interview me to start my family tree.
 
-> Use the family-lines skill to check my tree and list the weakest links.
+> Use the family-lines skill to import my tree and list the weakest links.
 
-For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat.
+For the second, export your tree from Ancestry, MyHeritage or another program as a GEDCOM file and put it in the folder, or attach it to the chat. Everything in it starts as unproven, and moves up when a record is read. Notes and photos inside the file are not read.
+
+With the Claude Code plugin:
+
+| Type | It does |
+|---|---|
+| `/stemfast:start` | Starts a tree, from an interview or a GEDCOM file |
+| `/stemfast:next` | One round of research on the weakest link, or on a person you name |
+| `/stemfast:check` | Says what is proven and what is weak |
+| `/stemfast:page` | Builds the family page |
+| `/stemfast:share` | Makes a copy without living people |
 
 ## What you get
 

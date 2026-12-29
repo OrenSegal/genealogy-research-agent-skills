@@ -2,6 +2,7 @@
 """Keep a family tree honest: one tree.json, checked by a program instead of by eye.
 
   family.py init FOLDER              start a project: tree.json and the log files, with headers
+  family.py import FILE.ged FOLDER   start from a tree made in another program. All of it is unproven
   family.py brief FOLDER             start of a session: where the project stands, on one screen
   family.py brief FOLDER WORD...     what the logs already say about a name, a place or a site
   family.py check tree.json          errors, impossible dates, what is proven, the weakest links
@@ -19,6 +20,8 @@ import os
 import re
 import sys
 from pathlib import Path
+
+import gedcom
 
 KINDS = ("birth", "adoptive", "step", "guardian")
 GRADES = ("A", "B", "Bf", "C", "D", "disproved")
@@ -43,6 +46,32 @@ FILES = {
     "docs/results.md": "", "docs/rejected.md": "", "docs/ask-owner.md": "", "docs/friction.md": "",
     "docs/method.md": "Rulings by the owner, each with its date.\n",
 }
+
+
+def load(path):
+    """tree.json, or a plain sentence that says what is wrong with it."""
+    try:
+        tree = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"{path} is not there. Run this from the family's folder, or start one: family.py init FOLDER") from None
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise SystemExit(f"{path} is damaged: {e}. Fix that line, or take the last good copy.") from None
+    if not (isinstance(tree, dict) and all(isinstance(tree.get(k), t) for k, t in (("people", list), ("links", list), ("sources", dict)))):
+        raise SystemExit(f"{path} needs people, links and sources. The shape is in references/ledger.md")
+    return tree
+
+
+def save(path, content):
+    """Write beside the file, then swap. A stop halfway leaves the old file whole."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+    os.replace(part, path)
+
+
+def dump(tree):
+    return json.dumps(tree, ensure_ascii=False, indent=1) + "\n"
 
 
 def span(text):
@@ -216,7 +245,7 @@ def proven(tree):
 
 
 def check(path):
-    tree = json.loads(Path(path).read_text(encoding="utf-8"))
+    tree = load(path)
     errors = structure(tree)
     for e in errors:
         print("ERROR", e)
@@ -258,59 +287,10 @@ def public(tree):
     return living, {"subject": tree["subject"], "people": people, "links": links}
 
 
-def gedcom(tree):
-    months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
-    tags = {"birth": "BIRT", "baptism": "BAPM", "death": "DEAT", "burial": "BURI", "immigration": "IMMI",
-            "naturalisation": "NATU", "census": "CENS"}
-    clean = lambda s: " ".join(str(s).split()).replace("@", "@@")
-
-    def date(text):
-        m = re.fullmatch(r"(\d{4})(?:-(\d\d))?(?:-(\d\d))?", str(text))
-        about = re.fullmatch(r"(?:about|abt|circa|ca|c)\.? ?(\d{4})", str(text), re.I)
-        if not m:
-            return f"ABT {about[1]}" if about else f"({clean(text)})"
-        return " ".join(filter(None, [m[3] and str(int(m[3])), m[2] and months[int(m[2]) - 1], m[1]]))
-
-    out = ["0 HEAD", "1 SOUR family-lines", "1 GEDC", "2 VERS 5.5.1", "2 FORM LINEAGE-LINKED", "1 CHAR UTF-8",
-           "1 SUBM @U1@", "0 @U1@ SUBM", "1 NAME Not stated"]
-    ref = {p["id"]: f"@I{n}@" for n, p in enumerate(tree["people"], 1)}
-    sex = {p["id"]: p.get("sex") for p in tree["people"]}
-    families = collections.defaultdict(list)
-    for p in tree["people"]:
-        parents = tuple(sorted({x["parent"] for x in tree["links"] if x["child"] == p["id"] and x["kind"] == "birth"}))
-        if parents:
-            families[parents].append(p["id"])
-    fam = {parents: f"@F{n}@" for n, parents in enumerate(families, 1)}
-    for p in tree["people"]:
-        name, last = clean(p["name"]), clean(p.get("surname") or "")
-        out += [f"0 {ref[p['id']]} INDI", f"1 NAME {name.replace(last, f'/{last}/') if last else name}"]
-        out += [f"1 SEX {p['sex'].upper()}"] if p.get("sex") else []
-        for f in p.get("facts", []):
-            tag = tags.get(f["type"])
-            out += [f"1 {tag}"] if tag else ["1 EVEN", f"2 TYPE {clean(f['type'])}"]
-            out += [f"2 DATE {date(f['date'])}"] if f.get("date") else []
-            out += [f"2 PLAC {clean(f['place'])}"] if f.get("place") else []
-            out += [f"2 NOTE {MARKS[f['mark']]}"]
-        for parents, children in families.items():
-            out += [f"1 FAMC {fam[parents]}"] if p["id"] in children else []
-            out += [f"1 FAMS {fam[parents]}"] if p["id"] in parents else []
-    for parents, children in families.items():
-        out.append(f"0 {fam[parents]} FAM")
-        roles = ["WIFE" if sex[i] == "f" else "HUSB" for i in parents]
-        if len(roles) == 2 and roles[0] == roles[1]:
-            roles = ["HUSB", "WIFE"]
-        out += [f"1 {r} {ref[i]}" for r, i in zip(roles, parents)] + [f"1 CHIL {ref[i]}" for i in children]
-    return "\n".join(out + ["0 TRLR", ""])
-
-
-def share(path, target):
-    tree, target = json.loads(Path(path).read_text(encoding="utf-8")), Path(target)
+def shareable(tree):
+    """The copy that may leave the machine, how many people are blanked in it, and why it may not leave."""
     if structure(tree):
-        print("The tree has errors. Run check first. Nothing was written.")
-        return 1
-    if target.suffix not in (".json", ".ged"):
-        print("OUT must end in .json or .ged")
-        return 2
+        return None, 0, ["The tree has errors. Run family.py check first. Nothing was written."]
     living, out = public(tree)
     # A living person's first name can hide in a place or a date note. A word they share with
     # someone who died, such as the surname, is not a leak.
@@ -320,30 +300,83 @@ def share(path, target):
     leaks = [f"{p['name']}, {f['type']}: {w}" for p in out["people"] for f in p.get("facts", [])
              for text in [" ".join(str(f.get(k, "")) for k in ("type", "date", "place"))]
              for w in sorted(private & words(text)) + [n for n in full if n in text.casefold()]]
-    if leaks:
-        print("A living person's name is in the shared copy. Nothing was written.")
-        print("\n".join(leaks))
+    return out, len(living), leaks and ["A living person's name is in the shared copy. Nothing was written.", *leaks]
+
+
+def share(path, target):
+    target = Path(target)
+    if target.suffix not in (".json", ".ged"):
+        print("OUT must end in .json or .ged")
+        return 2
+    if target.exists() and target.samefile(path):
+        print("OUT is the tree itself. Give the copy another name.")
+        return 2
+    out, hidden, problems = shareable(load(path))
+    if problems:
+        print("\n".join(problems))
         return 1
-    text = gedcom(out) if target.suffix == ".ged" else json.dumps(out, ensure_ascii=False, indent=1) + "\n"
-    target.write_text(text, encoding="utf-8")
-    print(f"{target}: {len(tree['people'])} people, {len(living)} shown only as Living. "
+    save(target, gedcom.write(out, MARKS) if target.suffix == ".ged" else dump(out))
+    print(f"{target}: {len(out['people'])} people, {hidden} shown only as Living. "
           "Names inside photos and file names are not checked.")
     return 0
 
 
-def init(folder):
+def bring(path, folder, subject):
+    """Import a GEDCOM file as an unproven tree. A tree that has work in it is never replaced."""
+    path, home = Path(path), Path(folder) / "tree.json"
+    if not path.is_file():
+        print(f"{path} is not there.")
+        return 1
+    if home.exists() and (load(home)["links"] or any(p.get("name") for p in load(home)["people"])):
+        print(f"{home} already holds a tree. Import into an empty folder, then compare the two.")
+        return 1
+    text, warning = gedcom.decode(path.read_bytes())
+    tree, left = gedcom.read(text, path.name)
+    if not tree["people"]:
+        print(f"No people in {path.name}. Is it a GEDCOM file?")
+        return 1
+    if subject:
+        found = [p for p in tree["people"] if words(subject) <= words(p["name"])]
+        if len(found) != 1:
+            print(f"{len(found)} people fit \"{subject}\"." + "".join(f"\n  {p['id']} {p['name']}" for p in found[:20]))
+            found = [p for p in tree["people"] if p["id"] == subject]
+        if not found:
+            return 1
+        tree["subject"] = found[0]["id"]
+    for p in tree["people"]:
+        p["status"] = "unknown" if maybe_living(p) else "dead"
+    errors = structure(tree)
+    if errors:
+        print("The file has errors that a tree cannot hold. Fix them in the program it came from. Nothing was written.")
+        print("\n".join(errors[:20]))
+        return 1
+    save(home, dump(tree))
+    init(folder, quiet=True)
+    if left:
+        with (Path(folder) / "doubts.md").open("a", encoding="utf-8") as f:
+            f.writelines(f"| {n} | A third birth parent in {path.name}: {x.replace('|', '/')} | the two in tree.json | this one | not checked "
+                         "| A birth record |\n" for n, x in enumerate(left, 1))
+    who = next(p["name"] for p in tree["people"] if p["id"] == tree["subject"])
+    print("\n".join(filter(None, [
+        f"{home}: {len(tree['people'])} people and {len(tree['links'])} links, all grade D until a record is read.", warning,
+        f"{len(left)} third birth parents left out. They are in doubts.md." if left else "",
+        f"The tree starts from {who}. Another person: import into an empty folder with --subject NAME, or change subject in tree.json.",
+        "Notes, photos and media in the file were not read.", "Next: family.py check"])))
+    return 0
+
+
+def init(folder, quiet=False):
     folder = Path(folder)
-    files = {**FILES, "tree.json": json.dumps(
-        {"subject": "P1", "sources": {}, "people": [{"id": "P1", "name": "", "status": "living", "facts": []}],
-         "links": []}, indent=1) + "\n"}
+    files = {**FILES, "tree.json": dump(
+        {"subject": "P1", "sources": {}, "people": [{"id": "P1", "name": "", "status": "living", "facts": []}], "links": []})}
+    done = []
     for name, text in files.items():
         path = folder / name
-        if path.exists():
-            print("kept   ", path)
-            continue
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-        print("created", path)
+        done.append(f"{'kept   ' if path.exists() else 'created'} {path}")
+        if not path.exists():
+            save(path, text)
+    if not quiet:  # last, so that a cut pipe cannot stop it halfway
+        print("\n".join(done))
     return 0
 
 
@@ -381,7 +414,7 @@ def brief(folder, wanted):
         print(f"\nShown: {min(len(found), 8)} of {len(found)} log entries (the newest), {min(len(lines), 20)} of "
               f"{len(lines)} other lines. Try the other spellings too.")
         return 0
-    tree = json.loads((folder / "tree.json").read_text(encoding="utf-8"))
+    tree = load(folder / "tree.json")
     errors = structure(tree)
     if errors:
         print(f"{len(errors)} errors in tree.json. Run family.py check first.\n")
@@ -439,6 +472,10 @@ def main():
     sub = p.add_subparsers(dest="do", required=True)
     sub.add_parser("init").add_argument("folder")
     sub.add_parser("check").add_argument("tree")
+    s = sub.add_parser("import")
+    s.add_argument("file")
+    s.add_argument("folder")
+    s.add_argument("--subject", help="the person the tree starts from, by name. Otherwise the first in the file")
     s = sub.add_parser("brief")
     s.add_argument("folder")
     s.add_argument("words", nargs="*")
@@ -459,6 +496,8 @@ def main():
     a = p.parse_args()
     if a.do == "init":
         return init(a.folder)
+    if a.do == "import":
+        return bring(a.file, a.folder, a.subject)
     if a.do == "check":
         return check(a.tree)
     if a.do == "brief":

@@ -1,8 +1,15 @@
 let cur=null,tab='story',zoom=1,from=null;
 // Everything about one family comes from window.FAMILY. What it can hold: references/page.md
-const F=window.FAMILY,P=F.people,FAM=F.families,EV=F.events||[],TV=F.clips||[],START=F.start,$p=i=>P.find(p=>p.id===i),uniq=a=>[...new Set(a)].filter(i=>i&&$p(i));
+const F=window.FAMILY,P=F.people,FAM=F.families,EV=F.events||[],TV=F.clips||[],START=F.start,ID=new Map(P.map(p=>[p.id,p])),$p=i=>ID.get(i),uniq=a=>[...new Set(a)].filter(i=>i&&$p(i));
 // father, mother; null = not known. c is the person or the two people that the page starts from
 const UP=Object.fromEntries(FAM.flatMap(([f,m,k])=>k.map(c=>[c,[f,m]])));UP.c=UP[START[0]]||[];
+// One pass over the families, so that a tree of thousands opens fast: the families of a child, and those of a parent
+const once=f=>{const m=new Map;return k=>{if(!m.has(k))m.set(k,f(k));return m.get(k)}};
+const BORN=new Map,OWN=new Map,NONE=[],put=(m,k,f)=>{const a=m.get(k);if(!a)m.set(k,[f]);else if(a[a.length-1]!==f)a.push(f)};
+FAM.forEach(f=>{f[2].forEach(k=>put(BORN,k,f));[f[0],f[1]].forEach(i=>i&&put(OWN,i,f))});
+const bornIn=i=>BORN.get(i)||NONE,ownOf=i=>OWN.get(i)||NONE;
+// Everyone reached from a person, each once
+const reach=next=>once(id=>{const m=new Set,go=i=>next(i).forEach(x=>{if(!m.has(x)){m.add(x);go(x)}});go(id);return[...m]});
 const names=START.map(i=>$p(i).n.split(' ')[0]).join(' and '),WORDS={both:names,of:`of ${names}`,way:`The way to ${names}`,fan:`Fan chart of the ancestors of ${names}`,copied:'Copied. Paste it in a message to the family',failed:'The copy did not work. Write to the family',...F.words};
 // photo, face centre x and y, half size, in pixels of the photo file
 const pic=k=>[...document.querySelectorAll('figure img')].find(i=>i.src.endsWith('/'+k)),FACE=Object.fromEntries(Object.entries(F.faces||{}).filter(([,f])=>pic(f[0])));
@@ -14,7 +21,7 @@ const LINES=F.lines||UP.c.filter(Boolean).flatMap(i=>[...(UP[i]||[]),i]).filter(
 const drawTree=()=>{{{FAN}}
 tree.classList.remove('new');let out='',edge=1;const add=(c,g,a,b,q)=>{if(b>102.9)edge=Math.max(edge,g);out+=cell(c,g,a,b,`${q};--g:${g}`)},name1=id=>nam($p(id)).split(' ')[0];
 const walk=(id,g,a,b)=>{const u=UP[id]||[],one=g===1&&u.filter(Boolean).length===1;u.forEach((c,i)=>{const m=(a+b)/2,x=i&&!one?m:a,y=i||one?b:m;if(c&&g<7){walk(c,g+1,x,y);add(c,g,x,y,colOf(c))}})};
-const leaf=id=>Math.max(1,kids(id).reduce((n,k)=>n+leaf(k),0)),fall=(id,g,a,b,q)=>{const k=kids(id),n=leaf(id);let x=a;if(g<7)k.forEach((c,i)=>{const y=x+(b-a)*leaf(c)/n,h=q||(k.length>1?HUE[i%7]:'');fall(c,g+1,x,y,h);add(c,g,x,y,h||colOf(id));x=y})};
+const leaf=once(id=>Math.max(1,kids(id).reduce((n,k)=>n+leaf(k),0))),fall=(id,g,a,b,q)=>{const k=kids(id),n=leaf(id);let x=a;if(g<7)k.forEach((c,i)=>{const y=x+(b-a)*leaf(c)/n,h=q||(k.length>1?HUE[i%7]:'');fall(c,g+1,x,y,h);add(c,g,x,y,h||colOf(id));x=y})};
 (dir==='down'?fall:walk)(eye,1,-103,103);
 // no room in the middle, so the flags of that person go under the disc
 const under=(id,x)=>$p(id).mv?`<g transform="translate(${x} 78)">${$p(id).mv()}</g>`:'';
@@ -26,10 +33,13 @@ tree.innerHTML=`<svg viewBox="-545 -580 1090 706"><g>${out}${mid}${gens}</g></sv
 const b=tree.querySelector('g').getBBox(),at=Math.max(400,-b.x,b.x+b.width),up=Math.min(b.y,-300)+6,view=`${-at-14} ${up-30} ${2*at+28} ${b.y+b.height-up+44}`;
 const sides=dir==='up'&&UP[eye].length>1&&UP[eye].every(Boolean)?[T("Dad's side"),T("Mom's side")].map((t,i)=>`<text class="side" x="${(i?1:-1)*at*flip}" y="${up}" text-anchor="${(i?1:-1)*flip<0?'start':'end'}" style="--q:${colOf(UP[eye][i])}">${t}</text>`).join(''):'';
 tree.innerHTML=`<svg viewBox="${view}" role="group" aria-label="${eye==='c'?T(WORDS.fan):attr(nam($p(eye)))}">${out}${mid}${gens}${sides}</svg>`};
-const kinOf=id=>{const up=FAM.filter(f=>f[2].includes(id)),me=FAM.filter(f=>f[0]===id||f[1]===id);
-return[['Parents',uniq(up.flatMap(f=>[f[0],f[1]]))],['Husband or wife',uniq(me.flatMap(f=>[f[0],f[1]])).filter(i=>i!==id)],['Children',uniq(me.flatMap(f=>f[2]))],['Brothers and sisters',uniq(FAM.filter(f=>up.some(u=>(u[0]&&u[0]===f[0])||(u[1]&&u[1]===f[1]))).flatMap(f=>f[2])).filter(i=>i!==id)]]};
-const pathOf=(id,at='c',way=[])=>{for(const[i,c]of(UP[at]||[]).entries()){if(!c)continue;const w=[...way,[c,i]];if(c===id)return w;const r=pathOf(id,c,w);if(r)return r}return null};
-const REL=[['Father','Mother'],['Grandfather','Grandmother'],['Great-grandfather','Great-grandmother'],['Ancestor, generation 4','Ancestor (woman), generation 4'],['Ancestor, generation 5','Ancestor (woman), generation 5'],['Ancestor, generation 6','Ancestor (woman), generation 6']];
+const kinOf=id=>{const up=bornIn(id),me=ownOf(id);
+return[['Parents',uniq(up.flatMap(f=>[f[0],f[1]]))],['Husband or wife',uniq(me.flatMap(f=>[f[0],f[1]])).filter(i=>i!==id)],['Children',uniq(me.flatMap(f=>f[2]))],['Brothers and sisters',uniq(up.flatMap(u=>[...ownOf(u[0]),...ownOf(u[1])]).flatMap(f=>f[2])).filter(i=>i!==id)]]};
+// The way up from a person to each ancestor: [id, 0 for a father or 1 for a mother] for each step
+const pathsOf=once(at=>{const m=new Map,go=(i,way)=>(UP[i]||[]).forEach((c,n)=>{if(!c||m.has(c))return;const w=[...way,[c,n]];m.set(c,w);go(c,w)});go(at,[]);return m});
+const pathOf=(id,at='c')=>pathsOf(at).get(id)||null;
+const REL=[['Father','Mother'],['Grandfather','Grandmother'],['Great-grandfather','Great-grandmother']];
+const relOf=way=>{const n=way.length,w=way[n-1][1];return REL[n-1]?.[w]||(w?'Ancestor (woman), generation ':'Ancestor, generation ')+n};
 const LIFE=new Set(['Birth','Birthplace','Birthday','Place','Origin','Childhood','Immigration','Ship','Route','Landing','Marriage','Second marriage','Kibbutz','Work','Army','War','Home','Homes','First home','Move','Death','Date of death','Burial']);
 const PIC=F.photos||{};
 const chip=i=>`<button data-go="${i}">${nam($p(i))}</button>`;
@@ -44,7 +54,7 @@ family:fam||`<p>${T('No family links yet.')}</p>`,
 sources:[...src].map(([s,[a,k]])=>`<div class="fact"><div>${T(s)} ${[...k].map(x=>x?tag(x):'').join(' ')}<small>${[...a].map(T).join(', ')}</small></div></div>`).join('')||`<p>${T('No sources yet.')}</p>`,
 notes:open.map(fact).join('')||`<p>${T('Nothing is open here.')}</p>`};
 who.setAttribute('aria-label',nam(p));
-who.innerHTML=`<button class="x" aria-label="${T('Close')}">&times;</button><header${fc?'':' class="bare"'}>${fc?`<div class="av" aria-hidden="true"><svg viewBox="${fc[3]-fc[5]} ${fc[4]-fc[5]} ${2*fc[5]} ${2*fc[5]}"><image href="${pic(fc[0]).src}" width="${fc[1]}" height="${fc[2]}"/></svg></div>`:''}<div><h3>${nam(p)}</h3><p>${way?T(REL[way.length-1][way[way.length-1][1]])+' '+T(WORDS.of)+', ':''}${p.l||T(p.y)}</p><p ${lang==='en'?'lang="he" dir="rtl" style="text-align:left"':'lang="en" dir="ltr" style="text-align:right"'}>${lang==='en'?p.h:p.n}</p></div></header><button class="go">${T('Show in tree')}</button><div class="chips look">${UP[id]?.some(Boolean)?`<button data-eye="${id}" data-dir="up">${T('Ancestors')}</button>`:''}${kids(id).length?`<button data-eye="${id}" data-dir="down">${T('Descendants')}</button>`:''}<button data-me="${id}">${T('Uncles, aunts and cousins')}</button></div><div class="seg" role="group" aria-label="${T('Parts of the card')}">${[['story','Story'],['family','Family'],['sources','Sources'],['notes','Notes']].map(([k,t])=>`<button data-tab="${k}">${T(t)}</button>`).join('')}</div>${Object.entries(S).map(([k,x])=>`<div data-part="${k}">${x}</div>`).join('')}`;
+who.innerHTML=`<button class="x" aria-label="${T('Close')}">&times;</button><header${fc?'':' class="bare"'}>${fc?`<div class="av" aria-hidden="true"><svg viewBox="${fc[3]-fc[5]} ${fc[4]-fc[5]} ${2*fc[5]} ${2*fc[5]}"><image href="${pic(fc[0]).src}" width="${fc[1]}" height="${fc[2]}"/></svg></div>`:''}<div><h3>${nam(p)}</h3><p>${way?T(relOf(way))+' '+T(WORDS.of)+', ':''}${p.l||T(p.y)}</p><p ${lang==='en'?'lang="he" dir="rtl" style="text-align:left"':'lang="en" dir="ltr" style="text-align:right"'}>${lang==='en'?p.h:p.n}</p></div></header><button class="go">${T('Show in tree')}</button><div class="chips look">${UP[id]?.some(Boolean)?`<button data-eye="${id}" data-dir="up">${T('Ancestors')}</button>`:''}${kids(id).length?`<button data-eye="${id}" data-dir="down">${T('Descendants')}</button>`:''}<button data-me="${id}">${T('Uncles, aunts and cousins')}</button></div><div class="seg" role="group" aria-label="${T('Parts of the card')}">${[['story','Story'],['family','Family'],['sources','Sources'],['notes','Notes']].map(([k,t])=>`<button data-tab="${k}">${T(t)}</button>`).join('')}</div>${Object.entries(S).map(([k,x])=>`<div data-part="${k}">${x}</div>`).join('')}`;
 light(lineOf(id));say(null);who.hidden=false;document.body.classList.add('open');who.scrollTop=0;pick(tab)};
 const pick=t=>{tab=t;$('who').querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===t));$('who').querySelectorAll('[data-part]').forEach(d=>d.hidden=d.dataset.part!==t)};
 const close=()=>{$('who').hidden=true;document.body.classList.remove('open');document.querySelectorAll('.p,.w').forEach(b=>b.setAttribute('aria-pressed',false));const e=from&&mark(from);if(e)e.focus({preventScroll:true});cur=null;light(null)};
@@ -63,7 +73,10 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('who').hidden)close()});
 document.querySelector('.zoom').addEventListener('click',e=>{const z=e.target.dataset.z;if(z){zoomTo(zoom*z);if(cur)centre(cur)}});
 document.querySelector('.pill').addEventListener('click',()=>{if(!$('who').hidden){from=null;close()}});
 {const L=[...document.querySelectorAll('.pill a')],o=new IntersectionObserver(v=>v.forEach(x=>{if(x.isIntersecting)L.forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+x.target.id))}),{rootMargin:'-45% 0px -50%'});L.forEach(a=>o.observe(document.querySelector(a.hash)))}
-const drawTime=()=>$('tl').innerHTML=EV.map(([a,b,s,k])=>`<li><b>${T(a)}</b><div>${T(b)}<small>${T(s)}</small></div><span>${tag(k)}</span></li>`).join('');
+// The list of events is long, so it is drawn when it is opened
+const drawTime=()=>{const box=$('tl'),d=box.closest('details'),fill=()=>{box.innerHTML=EV.map(([a,b,s,k])=>`<li><b>${T(a)}</b><div>${T(b)}<small>${T(s)}</small></div><span>${tag(k)}</span></li>`).join('');markTime()};
+if(d&&!d.open){box.innerHTML='';if(lang==='he')EV.forEach(e=>e.slice(0,3).forEach(T));d.ontoggle=()=>{if(d.open&&!box.firstChild)fill()}}else fill()};
+const markTime=()=>document.querySelectorAll('#tl li').forEach((l,i)=>{const r=yrs(EV[i][0]);l.classList.toggle('now',year!==null&&year>=r[0]&&year<=r[r.length-1])});
 // A move from one country to another: the two flags of that time, in the reading direction
 const MOVES=F.moves||{},FLAGS=F.flags||{},flag=(c,x='')=>`<svg class="flag" ${x} viewBox="0 0 24 16" aria-hidden="true">${FLAGS[c][1]}<path class="rim" d="M0 0h24v16H0z"/></svg>`;
 const moveArt=([a,b,,k])=>{const s=lang==='he'?-1:1,at=x=>`x="${s*x-15}" y="-10" width="30" height="20"`;return`<g class="mv ${k}">${flag(a,at(-23))}<path class="to" d="M${-4*s} 0h${7*s}m${-3*s} -3l${3*s} 3l${-3*s} 3"/>${flag(b,at(23))}</g>`};
@@ -71,31 +84,33 @@ const moveFact=([a,b,y,k])=>{const side=(c,x='')=>`<span>${flag(c)} ${T(FLAGS[c]
 P.forEach(p=>{if(MOVES[p.id])p.mv=()=>moveArt(MOVES[p.id])});
 
 // One selected person, one centre and one year drive the fan, the chart of relatives, the lifelines and the map.
-const GR=F.grades||{},WORLD=F.world||{land:'',b:''},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,NOW=new Date().getFullYear(),Y0=F.from||1830,OLD=110;
+const GR=F.grades||{},WORLD=F.world||{land:'',b:''},calm=matchMedia('(prefers-reduced-motion:reduce)').matches,NOW=new Date().getFullYear(),OLD=110;
 let year=null,lens='side',timer=0,branch=0,trip=-1,stop=0,spot='',roam=0,pair=F.pair||[P[P.length-1].id,START[0]],first=1,eye='c',dir='up',me=START[0],scope='line',order='family';
-const short=p=>nam(p).replace(/ \(.*?\)/g,''),yrs=s=>(s.match(/\b(1[89]|20)\d\d\b/g)||[]).map(Number),clip=(v,a,b)=>Math.min(b,Math.max(a,v));
+const short=p=>nam(p).replace(/ \(.*?\)/g,''),yrs=s=>(s.match(/\b(1[5-9]|20)\d\d\b/g)||[]).map(Number),clip=(v,a,b)=>Math.min(b,Math.max(a,v));
 const attr=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const ICON={play:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg>',stop:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>'};
-const kids=id=>uniq(FAM.filter(f=>f[0]===id||f[1]===id).flatMap(f=>f[2])),wed=id=>uniq(FAM.filter(f=>f[0]===id||f[1]===id).flatMap(f=>[f[0],f[1]])).filter(i=>i!==id);
+const kids=once(id=>uniq(ownOf(id).flatMap(f=>f[2]))),wed=once(id=>uniq(ownOf(id).flatMap(f=>[f[0],f[1]])).filter(i=>i!==id));
+// The first year of the time line: the decade of the earliest date, and 1830 at the latest
+const Y0=F.from||Math.floor(EV.map(e=>e[0]).concat(P.flatMap(p=>p.f.filter(f=>f[0]==='Birth'||f[0]==='Death').map(f=>f[1]))).reduce((a,t)=>Math.min(a,...yrs(t)),1830)/10)*10;
 
 // Lifespans come from the Birth and Death facts of each person, so there is no second list of dates.
 // With no date of death, a person is presumed dead 110 years after the birth. With no date of birth, the ages of the children give the latest possible year.
 const birthOf=p=>{const f=p.f.find(f=>f[0]==='Birth'&&yrs(f[1]).length);return f&&{y:yrs(f[1])[0],sure:!/not certain/.test(f[1])}};
 // shortcut: a parent is at least 14 years older than a child. A higher age finds more people, and is less sure
-const latest=id=>{const b=birthOf($p(id));return b?(b.sure?b.y:Infinity):Math.min(Infinity,...kids(id).map(k=>latest(k)-14))};
-const span=p=>{const get=k=>p.f.filter(f=>f[0]===k&&yrs(f[1]).length),B=get('Birth'),D=get('Death'),b=B[0]&&yrs(B[0][1])[0],d=D[0]&&yrs(D[0][1])[0],dead=p.f.some(f=>f[0]==='Death');
+const latest=once(id=>{const b=birthOf($p(id));return b?(b.sure?b.y:Infinity):Math.min(Infinity,...kids(id).map(k=>latest(k)-14))});
+const span=once(p=>{const get=k=>p.f.filter(f=>f[0]===k&&yrs(f[1]).length),B=get('Birth'),D=get('Death'),b=B[0]&&yrs(B[0][1])[0],d=D[0]&&yrs(D[0][1])[0],dead=p.f.some(f=>f[0]==='Death');
 const rough=(L,y)=>!L[0]||L[0][2]==='g'||/^(About|Before|Possibly|Probably)/.test(L[0][1])||L.some(f=>yrs(f[1])[0]!==y);
-return{b,d,rb:rough(B,b),rd:rough(D,d),before:!!D[0]&&/^Before/.test(D[0][1]),live:b>=1936&&!dead,end:dead?Infinity:latest(p.id)+OLD,seen:Math.max(b||0,...p.f.filter(f=>LIFE.has(f[0])&&!/Death|Burial/.test(f[0])).flatMap(f=>yrs(f[1])))}};
+return{b,d,rb:rough(B,b),rd:rough(D,d),before:!!D[0]&&/^Before/.test(D[0][1]),live:b>=1936&&!dead,end:dead?Infinity:latest(p.id)+OLD,seen:Math.max(b||0,...p.f.filter(f=>LIFE.has(f[0])&&!/Death|Burial/.test(f[0])).flatMap(f=>yrs(f[1])))}});
 const presumed=p=>span(p).end<NOW;
 const stateOf=(p,y)=>{const s=span(p);if(!s.d&&y>s.end)return'past';if(!s.b&&!s.d)return'na';if(!s.b&&y<s.d-OLD)return'no';if(s.b&&y<s.b)return'no';if(s.d&&y>s.d)return'past';
 return!s.b||(!s.live&&(!s.d||s.before)&&y>s.seen)?'maybe':'on'};
 
 // Each person belongs to the family line of the nearest ancestor of the start, and the line gives the colour
-const above=id=>(UP[id]||[]).filter(Boolean).flatMap(i=>[i,...above(i)]);
-const hook=id=>{let q=[id];const seen=new Set;while(q.length){const h=q.filter(i=>pathOf(i));if(h.length)return h;q.forEach(i=>seen.add(i));q=q.flatMap(i=>FAM.filter(f=>f[2].includes(i)).flatMap(f=>[f[0],f[1]])).filter(i=>i&&!seen.has(i))}return[]};
+const above=reach(i=>(UP[i]||NONE).filter(Boolean));
+const hook=once(id=>{let q=[id];const seen=new Set;while(q.length){const h=q.filter(i=>pathOf(i));if(h.length)return h;q.forEach(i=>seen.add(i));q=q.flatMap(i=>bornIn(i).flatMap(f=>[f[0],f[1]])).filter(i=>i&&!seen.has(i))}return[]});
 const LINE=Object.fromEntries(START.map((i,n)=>[i,[UP.c[n],...UP.c].find(x=>Q[x])]));(function go(id,k){(UP[id]||[]).forEach(c=>{if(c){LINE[c]=Q[c]?c:k;go(c,LINE[c])}})})('c','');
-const ANC=Object.keys(LINE);const LOOSE=F.loose?.ids||[];LOOSE.forEach(i=>LINE[i]=F.loose.of);
-P.forEach(({id})=>{if(LINE[id])return;const h=hook(id);LINE[id]=h.length>1?LINE[ANC.find(k=>h.every(x=>UP[k]?.includes(x)))]:LINE[h[0]]});P.forEach(({id})=>LINE[id]||=wed(id).map(i=>LINE[i]).find(Boolean));
+const ANC=new Set(Object.keys(LINE));const LOOSE=F.loose?.ids||[];LOOSE.forEach(i=>LINE[i]=F.loose.of);
+P.forEach(({id})=>{if(LINE[id])return;const h=hook(id);LINE[id]=h.length>1?LINE[kids(h[0]).find(k=>ANC.has(k)&&h.every(x=>UP[k]?.includes(x)))]:LINE[h[0]]});P.forEach(({id})=>LINE[id]||=wed(id).map(i=>LINE[i]).find(Boolean));
 const colOf=id=>Q[LINE[id]]||'#66757f';
 const inkOn=h=>{const[r,g,b]=[1,3,5].map(i=>(parseInt(h.slice(i,i+2),16)/255)**2.2);return .21*r+.72*g+.07*b>.2?'#10151f':'#fff'};
 const RING={up:['Parents','Grandparents','Great-grandparents'],down:['Children','Grandchildren','Great-grandchildren']},GONE='Presumed dead. More than 110 years have passed since the birth, and no date of death is known.';
@@ -107,7 +122,7 @@ const av=(id,c='')=>{const f=FACE[id];return`<span class="fc ${f?c:'dot'}" style
 const root=()=>eye==='c'?START[0]:eye,twin=i=>eye==='c'&&START[1]===i;
 const chain=id=>{const w=dir==='down'?climb(id).get(root()):climb(twin(id)?id:root()).get(id);return w&&w.length>1?w:null};
 const linkOf=id=>{const w=chain(id);return w?(dir==='down'?[w[0],w[1]]:[w[w.length-2],id]):null};
-const below=id=>kids(id).flatMap(i=>[i,...below(i)]);
+const below=reach(kids);
 const lineOf=id=>{if(!id)return null;if(eye==='c'){const h=hook(id);return h.length?new Set([...h.flatMap(i=>pathOf(i).map(x=>x[0])),...(pathOf(id)?above(id):[]),...START]):null}
 const w=chain(id);return w?new Set([...w,...(dir==='down'?[...below(id),...wed(root())]:above(id))]):null};
 const light=set=>{tree.classList.toggle('lit',!!set);tree.querySelectorAll('.w').forEach(w=>w.classList.toggle('hot',!!set&&set.has(w.dataset.id)))};
@@ -118,7 +133,7 @@ const sure=id=>{const w=chain(id);return w?w.slice(1).reduce((a,x,i)=>{const g=G
 const pairName=id=>[id,...wed(id).slice(0,1)].map(i=>short($p(i))).join(' + ');
 const say=id=>{let h;const p=id&&$p(id);
 if(p){const w=dir==='up'&&pathOf(id,eye),l=linkOf(id),c=l&&(dir==='down'?l[1]:l[0]),g=l&&GR[l[0]]?.[l[1]],s=span(p),age=year!==null&&s.b&&['on','maybe'].includes(stateOf(p,year));
-h=`<b>${short(p)}</b><span>${w?T(REL[w.length-1][w[w.length-1][1]]):T(p.y)}${p.l?', <bdi>'+p.l+'</bdi>':''}</span>${age?`<span>${T('Age in that year:')} ${s.rb?ABOUT():''}${year-s.b}</span>`:''}${g?`<span>${T('The link to')} ${short($p(c))}: ${tag(g)}</span>`:''}`}
+h=`<b>${short(p)}</b><span>${w?T(relOf(w)):T(p.y)}${p.l?', <bdi>'+p.l+'</bdi>':''}</span>${age?`<span>${T('Age in that year:')} ${s.rb?ABOUT():''}${year-s.b}</span>`:''}${g?`<span>${T('The link to')} ${short($p(c))}: ${tag(g)}</span>`:''}`}
 else if(year!==null){const L=tale(year);h=L.length?`<b>${T(L[L.length-1][0])}</b><span>${T(L[L.length-1][1])}</span>`:`<span>${T('No event before this year.')}</span>`}
 else h=eye==='c'?`<span>${T('Select a name to see its line and its card.')} ${T('Press play to see who was alive in each year.')}</span>`:`<b>${dir==='down'?pairName(eye):short($p(eye))}</b><span>${T(dir==='down'?'Descendants in the tree:':'Ancestors in the tree:')} ${uniq(dir==='down'?below(eye):above(eye)).length}</span>`;
 document.querySelector('.say').innerHTML=h};
@@ -151,15 +166,16 @@ $('tools').innerHTML=`<input class="find" type="search" list="people" autocomple
 // The chart of relatives: a column for each line, a row for each generation
 const NAME={'1,1':'Brothers and sisters','1,2':'Nephews and nieces','1,3':'Grandchildren of brothers and sisters','2,1':'Uncles and aunts','2,2':'First cousins','2,3':'Children of first cousins','2,4':'Grandchildren of first cousins','3,1':'Brothers and sisters of the grandparents','3,2':'First cousins of the parents','3,3':'Second cousins','3,4':'Children of second cousins','4,1':'Brothers and sisters of the great-grandparents','4,2':'First cousins of the grandparents','4,3':'Second cousins of the parents','4,4':'Third cousins'},
 FAR='More distant relatives',UPN=['','Parents','Grandparents','Great-grandparents','Earlier generations'],DNN=['','Children','Grandchildren','Great-grandchildren','Later generations'];
-let group='';
-const openGroup=k=>{const box=$('kinchart'),K=[...box.querySelectorAll('[data-kc]')],b=K.find(b=>b.dataset.kc===k)||K.find(b=>b.dataset.kc.startsWith('2,2,'))||K[0];K.forEach(x=>x.setAttribute('aria-expanded',x===b));box.querySelectorAll('.kp').forEach(p=>p.hidden=p.dataset.k!==b?.dataset.kc)};
+let group='',kin=new Map;
+const openGroup=k=>{const box=$('kinchart'),K=[...box.querySelectorAll('[data-kc]')],b=K.find(b=>b.dataset.kc===k)||K.find(b=>b.dataset.kc.startsWith('2,2,'))||K[0];K.forEach(x=>x.setAttribute('aria-expanded',x===b));box.querySelectorAll('.kp').forEach(p=>{p.hidden=p.dataset.k!==b?.dataset.kc;const f=!p.hidden&&kin.get(p.dataset.k);if(f&&!p.dataset.full){p.dataset.full=1;p.querySelector('div').innerHTML=f()}})};
 const drawCircle=()=>{const C=new Map;let n=0;P.forEach(p=>{if(p.id===me)return;const r=relate(me,p.id);if(!r||r.top<0)return;n++;const u=r.top,d=r.ids.length-1-u,side=u>1&&d?UP[me].indexOf(r.ids[1]):-1,g=clip(u-d,-4,4),k=[side,side<0?0:Math.min(u,5),g,d?u:0,Math.min(d,5)].join(),c=C.get(k)||{side,u,d,g,ids:[]};c.ids.push(p.id);C.set(k,c)});
 const L=[...C.values()],col=s=>[...new Set(L.filter(c=>c.side===s).map(c=>c.u))].sort((a,b)=>a-b),A=col(0).reverse(),B=col(1),G=[...new Set([0,...L.map(c=>c.g)])].sort((a,b)=>b-a),mid=A.length+1;
 const face=(i,small,direct)=>`<div class="k1"><button class="k" data-id="${i}" data-go="${i}">${small?'':av(i)}<span><b>${short($p(i))}</b><small>${T($p(i).y)}</small></span></button>${(direct?[]:wed(i)).map(w=>`<button class="k2" data-go="${w}">+ ${short($p(w))}</button>`).join('')}</div>`;
 const key=c=>[c.u,c.d,c.side].join(),name=c=>T(c.side<0&&!c.d?UPN[c.g]:!c.u?DNN[-c.g]:NAME[[c.u,c.d]]||FAR),by=c=>c.side<0?'':`<small>${T('Through')} ${short($p(UP[me][c.side]))}</small>`;
 const box=c=>{const dist=c.side<0?0:c.side?B.indexOf(c.u)+1:A.length-A.indexOf(c.u);
 return`<button data-kc="${key(c)}" class="kc${c.side<0?'':c.d>1?' down':' out'}${c.side?'':' dad'}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])};--n:${dist};--o:${c.u+c.d}"><b>${name(c)} <span>${c.ids.length}</span></b>${by(c)}</button>`};
-const people=c=>`<section class="kp" data-k="${key(c)}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])}" hidden><h3>${name(c)} <span>${c.ids.length}</span></h3>${by(c)}<div>${c.ids.map(i=>face(i,0,c.side<0&&!c.d)).join('')}</div>${Math.abs(c.g)>3&&c.side<0?`<button class="btn" data-eye="${me}" data-dir="${c.g>0?'up':'down'}">${T('Show in the fan')}</button>`:''}</section>`;
+kin=new Map(L.map(c=>[key(c),()=>c.ids.map(i=>face(i,0,c.side<0&&!c.d)).join('')]));
+const people=c=>`<section class="kp" data-k="${key(c)}" style="--q:${c.side<0?'var(--line)':colOf(UP[me][c.side])}" hidden><h3>${name(c)} <span>${c.ids.length}</span></h3>${by(c)}<div></div>${Math.abs(c.g)>3&&c.side<0?`<button class="btn" data-eye="${me}" data-dir="${c.g>0?'up':'down'}">${T('Show in the fan')}</button>`:''}</section>`;
 const loose=!!F.loose&&!LOOSE.includes(me)&&((relate(me,F.loose.of)?.top??-1)>=0||me===F.loose.of);
 const cell=(x,y,h,o)=>`<div class="kd" style="grid-column:${x};grid-row:${y};order:${o}">${h}</div>`;
 $('kinchart').innerHTML=`<div class="eyes"><label>${T('Start from')} <select data-pick="me">${byName(P).map(p=>`<option value="${p.id}"${p.id===me?' selected':''}>${nam(p)}, ${T(p.y)}</option>`).join('')}</select></label>${(F.circle||[...START,...UP.c.filter(Boolean)]).map(i=>`<button data-me="${i}" aria-pressed="${i===me}">${av(i)}<span>${short($p(i)).split(' ')[0]}</span></button>`).join('')}<em>${T('Blood relatives in the tree:')} ${n}</em></div>
@@ -172,8 +188,7 @@ const tale=y=>{const L=EV.filter(e=>yrs(e[0])[0]<=y),m=Math.max(...L.map(e=>yrs(
 const uniqNum=a=>[...new Set(a)].sort((x,y)=>x-y),STEPS=uniqNum(EV.flatMap(e=>yrs(e[0]).slice(0,1)));
 const setYear=y=>{year=y;paint();say(null);
 document.querySelectorAll('.yb').forEach(b=>{const i=b.querySelector('input');i.value=y??NOW;i.setAttribute('aria-valuetext',y??T('All years'));b.querySelector('output').textContent=y??'';b.querySelector('.all').disabled=y===null});
-document.querySelectorAll('.yk').forEach(k=>k.hidden=y===null);yearLife();if(trip<0)drawWays();
-document.querySelectorAll('#tl li').forEach((l,i)=>{const r=yrs(EV[i][0]);l.classList.toggle('now',y!==null&&y>=r[0]&&y<=r[r.length-1])})};
+document.querySelectorAll('.yk').forEach(k=>k.hidden=y===null);yearLife();if(trip<0)drawWays();markTime()};
 const halt=()=>{clearInterval(timer);timer=0;document.querySelectorAll('.play').forEach(b=>{b.innerHTML=ICON.play;b.setAttribute('aria-label',T('Play the years'))})};
 const play=()=>{if(timer)return halt();const step=()=>{const n=STEPS.find(y=>y>(year??0));if(!n)return halt();setYear(n)};
 if(year===null||year>=STEPS[STEPS.length-1])year=null;step();timer=setInterval(step,2600);document.querySelectorAll('.play').forEach(b=>{b.innerHTML=ICON.stop;b.setAttribute('aria-label',T('Stop'))})};
@@ -182,7 +197,7 @@ if(year===null||year>=STEPS[STEPS.length-1])year=null;step();timer=setInterval(s
 const BR=F.branches||LINES.filter(([i])=>kids(i).length&&!UP.c.includes(i)).map(([i,t])=>[t,[i]]);
 const HEAD=new Set([...BR.map(b=>b[1][0]),...(F.heads||[])]);
 const card=(id,c='')=>`<button class="p${c}" data-id="${id}" aria-pressed="false"><b>${nam($p(id))}</b><small>${T($p(id).y)}</small></button>`;
-const grow=(id,top)=>{const F=top||!HEAD.has(id)?FAM.filter(f=>f[0]===id||f[1]===id):[];if(!F.length)return`<li><div class="pair">${card(id)}</div></li>`;
+const grow=(id,top)=>{const F=top||!HEAD.has(id)?ownOf(id):[];if(!F.length)return`<li><div class="pair">${card(id)}</div></li>`;
 return F.map(f=>{const o=f[0]===id?f[1]:f[0];return`<li><div class="pair">${card(id)}${o&&$p(o)?card(o,' wed'):''}</div><ul>${f[2].filter($p).map(k=>grow(k)).join('')}</ul></li>`}).join('')};
 const drawKin=()=>$('kin').innerHTML=`<div class="tabs" role="group" aria-label="${T('Branches')}">${BR.map(([t],i)=>`<button data-br="${i}">${T(t)}</button>`).join('')}</div>`+BR.map(([,r],i)=>`<ul class="grow" data-tree="${i}">${r.map(x=>grow(x,1)).join('')}</ul>`).join('');
 const openBr=i=>{branch=+i;$('kin').querySelectorAll('[data-br]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.br===branch));$('kin').querySelectorAll('[data-tree]').forEach(t=>t.hidden=+t.dataset.tree!==branch)};
@@ -190,13 +205,14 @@ const reveal=id=>{const m=mark(id)?.closest('#kin [data-tree]');if(m&&m.hidden)o
 
 // How two people are related: the nearest shared ancestor, or the shortest way through a marriage
 const KIN={'0,1':'Parent and child','0,2':'Grandparent and grandchild','1,1':'Brothers or sisters','1,2':'Uncle or aunt, and nephew or niece','1,3':'Brother or sister of a grandparent','2,2':'First cousins','2,3':'First cousin of a parent','3,3':'Second cousins'};
-const parentsOf=i=>FAM.filter(f=>f[2].includes(i)).flatMap(f=>[f[0],f[1]]).filter(x=>x&&$p(x));
-const climb=id=>{const m=new Map([[id,[id]]]);for(const[i,w]of m)for(const x of parentsOf(i))if(!m.has(x))m.set(x,[...w,x]);return m};
-const relate=(a,b)=>{const A=climb(a),B=climb(b);let best=null;for(const[i,w]of A)if(B.has(i)&&(!best||w.length+B.get(i).length<best.n))best={n:w.length+B.get(i).length,up:w,down:B.get(i)};
+const parentsOf=once(i=>bornIn(i).flatMap(f=>[f[0],f[1]]).filter(x=>x&&$p(x)));
+const climb=once(id=>{const m=new Map([[id,[id]]]);for(const[i,w]of m)for(const x of parentsOf(i))if(!m.has(x))m.set(x,[...w,x]);return m});
+const rank=once(id=>new Map([...climb(id).keys()].map((k,n)=>[k,n])));
+const relate=(a,b)=>{const A=climb(a),B=climb(b),R=rank(a);let best=null;for(const[i,down]of B){const up=A.get(i),n=up&&up.length+down.length;if(up&&(!best||n<best.n||(n===best.n&&R.get(i)<best.r)))best={n,r:R.get(i),up,down}}
 if(best){const u=best.up.length-1,d=best.down.length-1,k=[u,d].sort((x,y)=>x-y).join(),half=u===1&&d===1&&parentsOf(a).length>1&&parentsOf(b).length>1&&parentsOf(a).filter(x=>parentsOf(b).includes(x)).length<2;
 return{t:half?'Half-brothers or half-sisters':KIN[k]||(!u||!d?'Direct line':'Related by blood'),top:u,ids:[...best.up,...best.down.slice(0,-1).reverse()]}}
 const m=new Map([[a,[a]]]);for(const[i,w]of m){if(i===b)return{t:w.length===2?'Husband and wife':'Related through a marriage',top:-1,ids:w};
-for(const x of[...parentsOf(i),...FAM.filter(f=>f[0]===i||f[1]===i).flatMap(f=>[f[0],f[1],...f[2]])])if(x&&$p(x)&&!m.has(x))m.set(x,[...w,x])
+for(const x of[...parentsOf(i),...ownOf(i).flatMap(f=>[f[0],f[1],...f[2]])])if(x&&$p(x)&&!m.has(x))m.set(x,[...w,x])
 for(const p of parentsOf(i))for(const x of kids(p))if(!m.has(x))m.set(x,[...w,p,x])}return null};
 // A parent, a child, a brother or sister, and a marriage are one degree each. So up to a shared parent and down again is one step, not two
 const degree=ids=>ids.slice(1).filter((x,i)=>!(i&&parentsOf(ids[i-1]).includes(ids[i])&&parentsOf(x).includes(ids[i]))).length;
@@ -208,9 +224,11 @@ const drawKinship=()=>{const o=k=>[...P].sort((a,b)=>nam(a).localeCompare(nam(b)
 $('kinship').innerHTML=`<div>${pair.map((k,i)=>`<select data-pair="${i}" aria-label="${T(i?'Second person':'First person')}">${o(k)}</select>`).join('')}</div><div id="chain"></div>`;drawPair()};
 
 // Lifelines: how many were alive, then a bar for each life
-const pos=y=>(y-Y0)/(NOW-Y0)*100;
+const pos=y=>clip((y-Y0)/(NOW-Y0)*100,0,100);
+const TICK=NOW-Y0>300?50:25,TICKS=[];for(let y=Math.floor(Y0/TICK+1)*TICK;y<NOW-9;y+=TICK)TICKS.push(y);
+const EVOF=new Map;EV.forEach(e=>yrs(e[0]).length&&(e[4]||[]).forEach(i=>put(EVOF,i,e)));
 const GROUP=[...LINES.map(([i,t])=>[i,t]),['c',WORDS.both]],grp=i=>START.includes(i)?'c':LINE[i];
-const dated=()=>P.map(p=>p.id).filter(i=>{const s=span($p(i));return(s.b||s.d)&&(scope==='all'||ANC.includes(i))});
+const dated=()=>P.map(p=>p.id).filter(i=>{const s=span($p(i));return(s.b||s.d)&&(scope==='all'||ANC.has(i))});
 const KIND=[['b',/born/,'Birth','<circle class="f" cx="8" cy="8" r="5"/>'],['m',/marry/,'Wedding','<circle class="o" cx="5.5" cy="8" r="3.6"/><circle class="o" cx="10.5" cy="8" r="3.6"/>'],['d',/dies|killed|lost at sea/,'Death','<circle class="o" cx="8" cy="8" r="4.6"/>'],['g',/\bcomes?\b|\bsail|arrive|goes to/,'Journey','<path d="M8 2.5L14 13H2z"/>'],['s',/./,'Other event','<path d="M8 2l6 6-6 6-6-6z"/>']];
 const WARS=F.eras||[[1914,1918,'First World War'],[1939,1945,'Second World War']],ABOUT=()=>lang==='he'?'כ-':'≈';
 const glyph=k=>`<svg viewBox="0 0 16 16" aria-hidden="true">${k[3]}</svg>`;
@@ -218,10 +236,10 @@ const hill=ids=>{const Y=[];for(let y=Y0;y<=NOW;y+=2)Y.push(y);const S=ids.map(i
 let base=Y.map(()=>0);return`<svg class="hill" viewBox="0 0 ${NOW-Y0} ${max}" preserveAspectRatio="none" aria-hidden="true">${GROUP.map(([k])=>{const top=base.map((b,i)=>b+row[i].filter(x=>x===k).length),d=`M${Y.map((y,i)=>`${y-Y0} ${max-top[i]}`).join('L')}L${Y.map((y,i)=>`${y-Y0} ${max-base[i]}`).reverse().join('L')}Z`;base=top;return Q[k]?`<path d="${d}" style="--q:${Q[k]}"/>`:''}).join('')}</svg>`};
 const drawLife=()=>{const ids=dated(),by=(a,b)=>(span($p(a)).b||span($p(a)).d-60)-(span($p(b)).b||span($p(b)).d-60),seg=(k,v,L)=>`<div class="seg" role="group" aria-label="${T(L[0])}">${L.slice(1).map(([x,t])=>`<button data-${k}="${x}" aria-pressed="${x===v}">${T(t)}</button>`).join('')}</div>`;
 const row=i=>{const p=$p(i),s=span(p),a=s.b?pos(s.b):Math.max(0,pos(s.d)-12),known=s.d&&!s.before?pos(s.d):s.live?100:pos(s.seen||s.b),open=!s.live&&(!s.d||s.before),z=s.d||s.live?pos(s.d||NOW):Math.min(100,known+12),D=new Map;
-EV.filter(e=>yrs(e[0]).length&&(e[4]||[]).includes(i)).forEach(e=>{const y=yrs(e[0])[0];D.set(y,[...(D.get(y)||[]),e])});
+(EVOF.get(i)||NONE).forEach(e=>{const y=yrs(e[0])[0];D.set(y,[...(D.get(y)||[]),e])});
 return`<li data-who="${i}" data-end="${z}" style="--q:${colOf(i)}"><button class="nm" data-go="${i}">${av(i)}<span>${short(p)}<small>${s.b?(s.rb?T('about')+' ':'')+s.b:'?'} – ${s.d?(s.before?T('before')+' ':s.rd?T('about')+' ':'')+s.d:s.live?'':'?'}${presumed(p)?`, ${T('presumed dead')}`:''}</small></span></button><div class="bar"><i style="inset-inline-start:${a}%;width:${Math.max(z-a,.8)}%"><b style="width:${!s.b?0:open?Math.round(clip((known-a)/(z-a||1),0,1)*100):100}%"></b></i><em></em>${[...D].map(([y,E])=>{const t=E.map(e=>`${T(e[0])}: ${T(e[1])}`).join('. '),k=KIND.find(k=>E.some(e=>k[1].test(e[1])));return`<button class="u" data-year="${y}" data-tip="${attr(t)}" aria-label="${attr(t)}" style="inset-inline-start:${pos(y)}%">${glyph(k)}</button>`}).join('')}</div></li>`};
 $('life').innerHTML=`<div class="lt">${seg('scope',scope,['Who is shown',['line','Direct ancestors'],['all','Everyone with a date']])}${seg('order',order,['Order of the bars',['family','By family'],['birth','By birth']])}</div><div class="tale" id="story" aria-live="polite"></div>
-<div class="lg">${KIND.map(k=>`<span>${glyph(k)} ${T(k[2])}</span>`).join('')}<span class="wars"><i></i> ${WARS.map(w=>T(w[2])).join(', ')}</span><span>${T('The number is the age at death, or the age in the selected year.')}</span></div><div class="plot"><div class="rule" aria-hidden="true">${hill(ids)}${WARS.map(([a,b,t])=>`<s style="inset-inline-start:${pos(a)}%;width:${pos(b)-pos(a)}%"><small>${T(t)}</small></s>`).join('')}${[1700,1725,1750,1775,1800,1825,1850,1875,1900,1925,1950,1975,2000].filter(y=>y>Y0).map(y=>`<span class="${y%50?'half':''}" style="inset-inline-start:${pos(y)}%">${y}</span>`).join('')}<b hidden><em></em></b></div><ol>${order==='birth'?ids.sort(by).map(row).join(''):GROUP.map(([k,t])=>{const L=ids.filter(i=>grp(i)===k).sort(by);return L.length?`<li class="gh" style="--q:${Q[k]||'var(--ink)'}"><h3>${T(t)}</h3></li>${L.map(row).join('')}`:''}).join('')}</ol></div>`;yearLife()};
+<div class="lg">${KIND.map(k=>`<span>${glyph(k)} ${T(k[2])}</span>`).join('')}<span class="wars"><i></i> ${WARS.map(w=>T(w[2])).join(', ')}</span><span>${T('The number is the age at death, or the age in the selected year.')}</span></div><div class="plot"><div class="rule" aria-hidden="true">${hill(ids)}${WARS.map(([a,b,t])=>`<s style="inset-inline-start:${pos(a)}%;width:${pos(b)-pos(a)}%"><small>${T(t)}</small></s>`).join('')}${TICKS.map(y=>`<span class="${y%(2*TICK)?'half':''}" style="inset-inline-start:${pos(y)}%">${y}</span>`).join('')}<b hidden><em></em></b></div><ol>${order==='birth'?ids.sort(by).map(row).join(''):GROUP.map(([k,t])=>{const L=ids.filter(i=>grp(i)===k).sort(by);return L.length?`<li class="gh" style="--q:${Q[k]||'var(--ink)'}"><h3>${T(t)}</h3></li>${L.map(row).join('')}`:''}).join('')}</ol></div>`;yearLife()};
 const yearLife=()=>{const y=year,c=document.querySelector('.rule b');if(!c)return;c.hidden=y===null;c.style.insetInlineStart=pos(y??NOW)+'%';c.firstChild.textContent=y;let n=0;
 document.querySelectorAll('.life li[data-who]').forEach(l=>{const p=$p(l.dataset.who),s=span(p),st=y===null?'':stateOf(p,y),e=l.querySelector('em');n+=st==='on';l.dataset.s=st;
 e.textContent=st==='on'&&s.b?(s.rb?ABOUT():'')+(y-s.b):s.b&&s.d&&!s.before&&(st===''||st==='past')?(s.rb||s.rd?ABOUT():'')+(s.d-s.b):'';const x=st==='on'?pos(y):+l.dataset.end;e.classList.toggle('on',st==='on');e.style.insetInlineStart=x+'%';e.classList.toggle('in',x>94)});
