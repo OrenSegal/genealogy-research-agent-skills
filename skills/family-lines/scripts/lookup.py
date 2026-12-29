@@ -5,6 +5,7 @@
   lookup.py list                    every command (very long: use find)
   lookup.py SCRIPT COMMAND [...]    run one ("--help" after either one works)
   lookup.py sites                   sites closed for this project, and why
+  lookup.py hosts                   every address the lookups use, for the list of allowed sites of a cloud session
   lookup.py reopen HOST             reopen one. Only when the owner said so
 
 What it enforces, whatever the bundled script does by itself:
@@ -188,7 +189,8 @@ def close(url, error):
     row = {"since": today.isoformat(), "why": f"HTTP {error.code}" + (" bot check" if challenge else "")}
     if error.code == 429 and not challenge:
         row["until"] = (today + dt.timedelta(days=1)).isoformat()
-    save({**closed(), host: row})
+    with family.alone(closed_file().parent):  # two agents refused at once: keep both
+        save({**closed(), host: row})
     raise Stop(4, f"{host} refused ({row['why']}). Closed for every agent in this project "
                   f"{'until ' + row['until'] if 'until' in row else 'until the owner reopens it'}.\n"
                   f"This is not a zero. For the owner to open:\n  {url}")
@@ -265,6 +267,9 @@ def main(argv):
         rows = [r for r in rows if all(w in " ".join(r.values()).lower() for w in words)]
         show(rows)
         return 0 if rows else 1
+    if argv[0] == "hosts":
+        print("\n".join(sorted({a.split("/")[0] for a in APIS})))
+        return 0
     if argv[0] == "sites":
         for host, r in closed().items():
             print(f"{host}: {r['why']}, since {r['since']}, until {r.get('until', 'the owner reopens it')}")

@@ -17,7 +17,7 @@ The ledger is the project. The tree is an output of it. An agent that finds a re
 | `doubts.md` | What does not fit, both versions, which is stronger, and the one paper or answer that would settle it | When a conflict appears or closes |
 | `docs/archives.md` | Archives and record sets not yet used, with what they hold and how to reach them | When one is found or exhausted |
 | `docs/regions/<place>.md` | Per-region guide: which records exist for that place and era, where they are, what they are called locally | When a new region opens |
-| `docs/lanes.md` | The parallel work plan, the site claims table, and any lock files beside it | Every session that starts or stops |
+| `docs/lanes.md` | The parallel work plan and the claims table, which `family.py take` and `drop` keep | Every session that starts or stops |
 | `docs/rejected.md` | Candidates looked at and rejected, and the namesake registry, with the reason for each and what would reopen it | When one is rejected |
 | `docs/ask-owner.md` | The queue of lookups only the owner can run, in order, and the paid queue with prices | Every round |
 | `docs/friction.md` | Workflow failures, not findings: the ignored filter, the file that was a login page | When one bites |

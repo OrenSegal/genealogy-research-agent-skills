@@ -70,7 +70,11 @@ A and B mean a record names the parent. Bf means only a relative said so. Three 
 
 **No guessed names.** When the agent cannot read a word in old handwriting, it marks it and makes a page with the ink enlarged. You read it, then see what the agent saw.
 
-**A page for the family.** One command turns the tree into a page: a half-circle of ancestors, uncles and cousins, a timeline, and a card for each person that says how sure each fact is. People marked living in the tree are hidden unless you ask for them. Photos you add are not checked.
+**A page for the family.** One command turns the tree into a page: a half-circle of ancestors, uncles and cousins, a timeline, and a card for each person that says how sure each fact is. It counts what is proven in each generation and asks relatives the open questions. People marked living in the tree are hidden unless you ask for them. Photos you add are not checked. You choose the title, the sections, the colours and the fonts, or add your own styles. It loads nothing from the internet, and it prints.
+
+**Several agents, no double work.** Each one asks for work and gets a person nobody else has, with what was already searched. Two agents cannot hold the same site.
+
+**A second file, compared.** Give it a newer export or a relative's file. It lists who is new and which dates differ, and changes nothing.
 
 **A safe copy to share.** One command makes a file for relatives or other programs with living people blanked out. It stops if a living person's name is left in the text. For anyone beyond close family, `--wide` hides the parents of living people too.
 

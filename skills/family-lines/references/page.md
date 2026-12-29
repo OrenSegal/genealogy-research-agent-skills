@@ -8,9 +8,31 @@ The research is for the family, not for the researcher. A log nobody opens has n
 
 OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files that changed. The build leaves the others alone, so those have a new date; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
-To add to the page, put these beside `tree.json`:
+The page asks nothing of the internet: no web fonts, no scripts, no counters. Nobody learns that a relative opened it. It prints on landscape paper, the fan on the first sheet.
 
-- `page.html`: a title and the sections, in place of `page/shell.html`. Keep the ids that the shell has. Add `<section id="map"><div id="maps"></div></section>` for the map and `<div id="tv"></div>` for a filmed testimony.
+## Make it theirs
+
+Ask the owner what the page is for, then write `page.json` beside `tree.json`. Every key is optional, and a wrong one stops the build.
+
+| Key | What it does |
+|---|---|
+| `title` | The heading. Without it: the surnames of the nearest ancestors that can be shown |
+| `sections` | Which parts, in this order: `tree`, `known`, `relatives`, `related`, `branches`, `timeline`. `tree` is always there |
+| `words` | `{"timeline": ["heading", "text under it"]}` for any section |
+| `accent` | One dark colour, `#2f5d3a`, for the buttons and the year line. The dark theme gets a lighter one by itself |
+| `lines` | The colours of the family lines, in turn. Give six, or they repeat |
+| `fonts` | `{"headings": "Palatino", "text": "Verdana"}`. For a font of your own put `Name.woff2` in `fonts/`, with a licence that allows it, and write `Name` |
+| `round` | Corners, 0 to 24 |
+
+`page.css` holds your own styles and comes last, so it wins. Start from the family: the colours of a photograph, a trade, a place. Look at the page on a phone, in the dark theme and on paper before you show it.
+
+"What we know" counts what is proven in each generation and asks about up to six links that a relative could settle. It never asks about anyone hidden.
+
+## Add to it
+
+Put these beside `tree.json`:
+
+- `page.html`: a title and the sections, in place of `page/shell.html`. Keep the ids that the shell has. The settings `title`, `sections` and `words` do nothing then. Add `<section id="map"><div id="maps"></div></section>` for the map and `<div id="tv"></div>` for a filmed testimony.
 - `img/`: the photos. Each one also needs `<figure><img src="img/NAME.jpg"></figure>` in `page.html`, or `faces` and `photos` skip it.
 - `story.js`: `window.FAMILY={...window.FAMILY, ...}` with any of these keys. A key replaces what the tree gave: to keep the births and deaths, start `events` with `...window.FAMILY.events` and put all of them in order of time.
 

@@ -68,12 +68,94 @@ class Page(Base):
         with self.assertRaises(SystemExit):
             page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "3"})
 
+    def test_the_page_asks_nothing_of_the_internet(self):
+        site = self.build()
+        for n in ("index.html", "engine.css"):
+            self.assertNotRegex(site[n].replace("http://www.w3.org", ""), r"https?://", n)
+
+    def test_settings_change_the_page_and_a_wrong_one_stops_it(self):
+        home = self.file().parent
+        (home / "page.json").write_text(json.dumps({"title": "Almasi & co", "sections": ["timeline", "known"], "accent": "#2f5d3a",
+                                                    "lines": ["#112233"], "fonts": {"headings": "Palatino"}, "words": {"timeline": ["Years <1>", ""]}}))
+        (home / "page.css").write_text("h1{letter-spacing:1px}")
+        site = self.build()
+        html = site["index.html"]
+        self.assertIn("<h1>Almasi &amp; co</h1>", html)
+        self.assertIn("<h2>Years &lt;1&gt;</h2>", html)
+        self.assertLess(html.index('id="tree-top"'), html.index('id="timeline"'))
+        self.assertLess(html.index('id="timeline"'), html.index('id="known"'))
+        self.assertIn("hidden", html[html.index('id="circle"') - 40:html.index('id="circle"')])
+        self.assertIn("--brick:light-dark(#2f5d3a", site["engine.css"])
+        self.assertTrue(site["engine.css"].rstrip().endswith("h1{letter-spacing:1px}"))
+        self.assertIn("#112233", site["tree.js"])
+        for wrong in ({"colour": "x"}, {"accent": "red"}, {"accent": "#ffee88"}, {"sections": ["map"]}, {"fonts": {"text": "x;}"}}, {"round": True}):
+            with self.subTest(wrong), self.assertRaises(SystemExit):
+                page.settings(json.dumps(wrong))
+
+    def test_a_living_name_in_the_settings_stops_the_build(self):
+        (self.file().parent / "page.json").write_text('{"title": "The tree of Dana Almasi"}')
+        with mock.patch.object(sys, "argv", ["page.py", str(self.dir), str(self.dir / "site")]):
+            self.assertEqual(quiet(page.main)[0], 1)
+
+    def test_the_page_says_what_is_proven_and_asks_only_about_people_it_may_name(self):
+        html = self.build()["index.html"]
+        self.assertIn("named of 2<", html)
+        self.assertIn("Who were the parents of Peter Almasi?", html)
+        self.assertNotIn("parents of Living", html)
+        self.assertNotIn("parents of Private", self.build("--wide")["index.html"])
+
     def test_hebrew_of_another_page_stays_out(self):
         table = {"One": "\u05d0", "A private question": "\u05d1"}
         self.assertEqual(page.hebrew(table, "<p>One</p>"), {"One": "\u05d0"})
 
 
 class Family(Base):
+    def test_agents_that_start_together_share_out_the_work(self):
+        self.file()
+        quiet(family.init, self.dir)
+        run = lambda *a: subprocess.Popen([sys.executable, str(SKILL / "scripts/family.py"), *a], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        jobs = [run("take", str(self.dir), "--as", f"W{n}") for n in range(5)]
+        jobs += [run("log", str(self.dir), "--site", f"S{n}", "--query", "q", "--read", "all", "--status", "partial") for n in range(8)]
+        for j in jobs:
+            j.communicate()
+        held = family.claims(self.dir)
+        self.assertEqual(len(held), len({who for who, _, _ in held.values()}))
+        self.assertIn("P2", held)
+        self.assertEqual(sorted(int(e["n"]) for e in family.searches(self.dir)), list(range(1, 9)))
+        self.assertFalse((self.dir / ".lock").exists())
+
+    def test_a_claim_is_refused_given_back_and_goes_stale(self):
+        self.file()
+        quiet(family.init, self.dir)
+        self.assertEqual(quiet(family.take, self.dir, "A", None, "https://Site.example/x")[0], 0)
+        self.assertEqual(quiet(family.take, self.dir, "B", None, "site.example")[0], 1)
+        code, order = quiet(family.take, self.dir, "A", "P2", None)
+        self.assertIn("Settles it", order)
+        self.assertIn("docs/inbox/A.md", order)
+        self.assertIn("TAKEN by A", quiet(family.following, self.dir, 5)[1])
+        self.assertEqual(quiet(family.drop, self.dir, "B", "P2", None)[0], 1)
+        self.assertEqual(quiet(family.drop, self.dir, "A", None, "site.example")[0], 0)
+        self.assertEqual(list(family.claims(self.dir)), ["P2"])
+        lanes = self.dir / "docs/lanes.md"
+        lanes.write_text(re.sub(r"\d{4}-\d\d-\d\d", "2020-01-01", lanes.read_text()))
+        self.assertEqual(quiet(family.take, self.dir, "B", "P2", None)[0], 0)
+        (self.dir / "closed-sites.json").write_text('{"shut.example": {}}')
+        self.assertIn("closed", quiet(family.take, self.dir, "B", None, "shut.example")[1])
+
+    def test_another_file_is_compared_and_nothing_changes(self):
+        before = self.file().read_bytes()
+        other = copy.deepcopy(self.tree)
+        other["people"].append({"id": "P9", "name": "Berta Almasi", "surname": "Almasi", "status": "dead",
+                                "facts": [{"type": "birth", "date": "1861", "mark": "g"}, {"type": "death", "date": "1900", "mark": "g"}]})
+        other["links"].append({"child": "P9", "parent": "P5", "kind": "birth", "grade": "D", "why": "x", "settles": "x"})
+        next(f for f in next(p for p in other["people"] if p["id"] == "P2")["facts"] if f["type"] == "death")["date"] = "1999"
+        (self.dir / "o.ged").write_text(gedcom.write(other, family.MARKS)[0], encoding="utf-8")
+        code, said = quiet(family.compare, self.dir, self.dir / "o.ged")
+        self.assertEqual(code, 0)
+        self.assertIn("Berta Almasi, child of Jakab Almasi (P5)", said)
+        self.assertIn("Peter Almasi (P2): death 1999 there", said)
+        self.assertEqual((self.dir / "tree.json").read_bytes(), before)
+
     def test_example_is_clean_and_nothing_above_a_relatives_word_is_proven(self):
         self.assertEqual(family.structure(self.tree), [])
         level, holds, weak = family.proven(self.tree)
