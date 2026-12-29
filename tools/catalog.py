@@ -15,7 +15,8 @@ import lookup  # noqa: E402
 ARGS = {"open_archives_cli hathitrust-oclc": ["--oclc", "424023", "--output", "x"],
         "open_archives_cli wikidata": ["--entity", "Q42", "--limit", "1", "--output", "x"],
         "iberian_cli pt-geo": ["--municipio", "Braga", "--output", "x"],
-        "place_resolver_cli pleiades-place": ["--id", "423025"]}
+        "place_resolver_cli pleiades-place": ["--id", "423025"],
+        "land_probate_cli sanborn-s3": ["--state", "Ohio", "--refresh-cache"]}
 
 
 class Cut(BaseException):

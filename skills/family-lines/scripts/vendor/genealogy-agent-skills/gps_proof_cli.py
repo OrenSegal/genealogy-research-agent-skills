@@ -147,6 +147,16 @@ KNOWN_PROVIDERS = {
     'matricula': 'Matricula Online',
     'archive.org': 'Internet Archive',
     'internet archive': 'Internet Archive',
+    'banq': 'Bibliothèque et Archives nationales du Québec (BAnQ)',
+    'genealogiequebec': 'GénéalogieQuébec (Institut généalogique Drouin)',
+    'prdh': 'PRDH-IGD (Université de Montréal)',
+    'bms2000': 'BMS2000 (Sociétés de généalogie du Québec)',
+    'fichierorigine': 'Fichier Origine (FQSG)',
+    'chronicling america': 'Library of Congress Chronicling America',
+    'loc.gov': 'Library of Congress',
+    'reclaim the records': 'Reclaim The Records (Internet Archive)',
+    'georgiaarchives': 'Georgia Archives Virtual Vault',
+    'sos.mo.gov': 'Missouri State Archives (Missouri Digital Heritage)',
 }
 
 USER_TREE_PATTERNS = [
@@ -154,13 +164,21 @@ USER_TREE_PATTERNS = [
     re.compile(r'ancestry\.[a-z.]+/trees', re.I),
     re.compile(r'geni\.com', re.I),
     re.compile(r'myheritage\.[a-z.]+/site-family-tree', re.I),
+    re.compile(r'myheritage\s+smart\s+match', re.I),
     re.compile(r'familysearch\.org/tree', re.I),
     re.compile(r'wikitree\.com', re.I),
+    re.compile(r'\bwikitree\b', re.I),
+    re.compile(r'nosorigines\.qc\.ca', re.I),
+    re.compile(r'\bnos\s*origines\b', re.I),
+    re.compile(r'geneanet\.org', re.I),
+    re.compile(r'\bgeneanet\s+(?:family\s+)?tree\b', re.I),
+    re.compile(r'\brootsweb\s+worldconnect\b', re.I),
     re.compile(r'\bancestry family trees?\b', re.I),
     re.compile(r'\bpublic member trees?\b', re.I),
     re.compile(r'\bgeni world family tree\b', re.I),
     re.compile(r'\bmyheritage family trees?\b', re.I),
     re.compile(r'\bfamilysearch family tree\b', re.I),
+    re.compile(r'\bfilae\s+(?:family\s+)?tree\b', re.I),
 ]
 
 PII_PATTERNS = [
@@ -1777,6 +1795,39 @@ def build_parser() -> argparse.ArgumentParser:
     p_vp.add_argument('--current-year', type=int, default=2026, help='Reference year for 110-year unmasked living rule (default 2026)')
     p_vp.add_argument('--output', default='', help='Optional UTF-8 JSON output file path')
 
+    # 9. gedcom-diff-review (Continuous GEDCOM Diff, Citation/Acte-Original Regression Gate & Two-Tier Agent Review Brief)
+    p_gd = sub.add_parser(
+        'gedcom-diff-review',
+        help='Diff two GEDCOM snapshots to catch dropped SOURs, secondary-tree-only additions, bio/privacy regressions, and generate Two-Tier (Hygiene + Deep Directional) review briefs',
+    )
+    p_gd.add_argument('--old', default='', help='Path to baseline/previous GEDCOM (.ged) file')
+    p_gd.add_argument('--new', default='', help='Path to updated/candidate GEDCOM (.ged) file')
+    p_gd.add_argument('--demo', action='store_true', help='Run built-in synthetic v1->v2 GEDCOM diff demonstrating all regression gates')
+    p_gd.add_argument('--current-year', type=int, default=2026, help='Reference year for 110-year living-privacy regression check (default 2026)')
+    p_gd.add_argument('--output', default='', help='Optional UTF-8 JSON output file path')
+
+    # 10. free-research-handoff (Global Zero-Cost / Free-First Archive, Library-Card & Original-Act Verification Router across 15 Regions)
+    p_fr = sub.add_parser(
+        'free-research-handoff',
+        help='Global Free-First / zero-paywall handoff across 15 worldwide regions: live $0 CLIs, free official/volunteer original-act archives, free library-card & FamilySearch Affiliate unlocks, open-source tools, and region-specific Original-Act checklists',
+    )
+    p_fr.add_argument(
+        '--region',
+        default='all',
+        choices=[
+            'all', 'us', 'canada-quebec', 'canada-other', 'uk', 'ireland',
+            'france-belgium', 'dach', 'italy', 'benelux', 'nordics',
+            'central-east-europe', 'iberia-latam', 'australia-nz',
+            'jewish-holocaust', 'asia-africa-mena',
+        ],
+        help='Target global region (default: all)',
+    )
+    p_fr.add_argument('--ancestor', default='', help='Optional target ancestor name')
+    p_fr.add_argument('--place', default='', help='Optional target parish, county, town, or province')
+    p_fr.add_argument('--year-min', type=int, default=None, help='Optional start year')
+    p_fr.add_argument('--year-max', type=int, default=None, help='Optional end year')
+    p_fr.add_argument('--output', default='', help='Optional UTF-8 JSON output file path')
+
     return parser
 
 
@@ -2120,6 +2171,847 @@ def cmd_collision_risk(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+DEMO_DIFF_OLD = """0 HEAD
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @S1@ SOUR
+1 TITL Missouri State Archives Death Certificate #29268 (1955)
+0 @I1@ INDI
+1 NAME Joseph /Tremblay/
+1 SEX M
+1 BIRT
+2 DATE 14 MAY 1872
+2 PLAC Baie-Saint-Paul, Charlevoix, Quebec
+1 DEAT
+2 DATE 10 NOV 1941
+2 PLAC Quebec City, Quebec
+1 SOUR @S1@
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Marie /Bouchard/
+1 SEX F
+1 BIRT
+2 DATE 3 FEB 1875
+2 PLAC Les Eboulements, Quebec
+1 DEAT
+2 DATE 1952
+1 SOUR @S1@
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 1894
+1 SOUR @S1@
+0 TRLR
+"""
+
+DEMO_DIFF_NEW = """0 HEAD
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @S1@ SOUR
+1 TITL Missouri State Archives Death Certificate #29268 (1955)
+0 @S2@ SOUR
+1 TITL NosOrigines.qc.ca user tree profile #123456
+0 @S3@ SOUR
+1 TITL Registre paroissial Saint-Pierre-et-Saint-Paul de Baie-Saint-Paul, Acte original B.14 (1845), BAnQ
+0 @I1@ INDI
+1 NAME Joseph /Tremblay/
+1 SEX M
+1 BIRT
+2 DATE 14 MAY 1872
+2 PLAC Baie-Saint-Paul, Charlevoix, Quebec
+1 DEAT
+2 DATE 10 NOV 1941
+2 PLAC Quebec City, Quebec
+1 FAMS @F1@
+1 FAMC @F2@
+0 @I2@ INDI
+1 NAME Marie /Bouchard/
+1 SEX F
+1 BIRT
+2 DATE 3 FEB 1875
+2 PLAC Les Eboulements, Quebec
+1 DEAT
+2 DATE 1952
+1 SOUR @S1@
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Pierre /Tremblay/
+1 SEX M
+1 BIRT
+2 DATE 1845
+2 PLAC Baie-Saint-Paul, Quebec
+1 DEAT
+2 DATE 1918
+1 SOUR @S3@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Adele /Gagnon/
+1 SEX F
+1 BIRT
+2 DATE 1848
+1 DEAT
+2 DATE 1842
+1 SOUR @S2@
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Sophie /Tremblay/
+1 SEX F
+1 BIRT
+2 DATE 12 AUG 1995
+2 PLAC Montreal, Quebec
+1 FAMC @F1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I5@
+1 MARR
+2 DATE 1894
+1 SOUR @S1@
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 CHIL @I1@
+0 TRLR
+"""
+
+
+def _snapshot_gedcom(raw_text: str, current_year: int) -> dict[str, Any]:
+    roots, _ = parse_gedcom_records(raw_text)
+    cutoff = current_year - 110
+    sour_map: dict[str, dict[str, Any]] = {}
+    indis: dict[str, dict[str, Any]] = {}
+    fams: dict[str, dict[str, Any]] = {}
+
+    for rec in roots:
+        if rec.tag == 'SOUR' and rec.xref:
+            titl = rec.first_child('TITL')
+            auth = rec.first_child('AUTH')
+            publ = rec.first_child('PUBL')
+            www = rec.first_child('WWW') or rec.first_child('URL')
+            combined = ' | '.join(
+                p for p in (
+                    titl.full_text() if titl else '',
+                    auth.full_text() if auth else '',
+                    publ.full_text() if publ else '',
+                    www.full_text() if www else '',
+                    rec.value,
+                )
+                if p
+            )
+            sour_map[rec.xref] = {
+                'title': titl.full_text() if titl else rec.value,
+                'combined': combined,
+                'is_user_tree': any(pat.search(combined) for pat in USER_TREE_PATTERNS),
+            }
+        elif rec.tag == 'INDI' and rec.xref:
+            nm_node = rec.first_child('NAME')
+            nm = re.sub(r'\s+', ' ', (nm_node.full_text().replace('/', '') if nm_node else 'Unknown')).strip() or 'Unknown'
+            birt = _extract_event(rec, 'BIRT')
+            deat = _extract_event(rec, 'DEAT')
+            sours = _collect_all_sours(rec)
+            resolved = []
+            user_tree_only = bool(sours)
+            for s in sours:
+                if s in sour_map:
+                    resolved.append(sour_map[s]['title'] or s)
+                    if not sour_map[s]['is_user_tree']:
+                        user_tree_only = False
+                else:
+                    resolved.append(s)
+                    if not any(pat.search(s) for pat in USER_TREE_PATTERNS):
+                        user_tree_only = False
+            indis[rec.xref] = {
+                'xref': rec.xref,
+                'name': nm,
+                'birt_raw': birt['date_raw'] if birt else '',
+                'birt_place': birt['place'] if birt else '',
+                'birt_date': birt['date'] if birt else None,
+                'deat_present': bool(deat),
+                'deat_raw': deat['date_raw'] if deat else '',
+                'deat_place': deat['place'] if deat else '',
+                'deat_date': deat['date'] if deat else None,
+                'sources': sours,
+                'resolved_sources': resolved,
+                'source_count': len(sours),
+                'user_tree_only': user_tree_only,
+            }
+        elif rec.tag == 'FAM' and rec.xref:
+            husb_n = rec.first_child('HUSB')
+            wife_n = rec.first_child('WIFE')
+            marr = _extract_event(rec, 'MARR')
+            sours = _collect_all_sours(rec)
+            fams[rec.xref] = {
+                'xref': rec.xref,
+                'husb': husb_n.full_text() if husb_n else '',
+                'wife': wife_n.full_text() if wife_n else '',
+                'chil': sorted(c.full_text() for c in rec.all_children('CHIL')),
+                'marr_raw': marr['date_raw'] if marr else '',
+                'sources': sours,
+                'source_count': len(sours),
+            }
+
+    # Biological anomalies & living-privacy leaks
+    bio_keys: dict[tuple[str, str], dict[str, Any]] = {}
+    privacy_keys: dict[str, dict[str, Any]] = {}
+    for xref, ind in indis.items():
+        bd = ind['birt_date']
+        dd = ind['deat_date']
+        if bd and dd:
+            if _compare_dates(dd, bd) == 'BEFORE':
+                bio_keys[(xref, 'DEATH_BEFORE_BIRTH')] = {
+                    'xref': xref, 'name': ind['name'], 'type': 'DEATH_BEFORE_BIRTH',
+                    'detail': f'Death ({ind["deat_raw"]}) precedes birth ({ind["birt_raw"]}).',
+                }
+            elif dd['year'] - bd['year'] > 115:
+                bio_keys[(xref, 'LIFESPAN_OVER_115')] = {
+                    'xref': xref, 'name': ind['name'], 'type': 'LIFESPAN_OVER_115',
+                    'detail': f'Implied lifespan {dd["year"] - bd["year"]} yrs exceeds 115.',
+                }
+        is_masked = bool(re.search(r'(living\s+private|vivant\s+priv)', ind['name'], re.I))
+        if not is_masked and not ind['deat_present'] and bd and bd['year'] >= cutoff:
+            privacy_keys[xref] = {
+                'xref': xref, 'name': ind['name'], 'birth_year': bd['year'],
+                'detail': f'Born {bd["year"]} (>= {cutoff} 110-yr cutoff) with no DEAT tag and unmasked name.',
+            }
+
+    for fx, fam in fams.items():
+        for cx in fam['chil']:
+            child = indis.get(cx)
+            if not child or not child['birt_date']:
+                continue
+            for role, px in (('Father', fam['husb']), ('Mother', fam['wife'])):
+                par = indis.get(px)
+                if par and par['birt_date'] and _compare_dates(child['birt_date'], par['birt_date']) == 'BEFORE':
+                    bio_keys[(cx, f'CHILD_BEFORE_{role.upper()}')] = {
+                        'xref': cx, 'parent_xref': px, 'name': child['name'],
+                        'type': f'CHILD_BORN_BEFORE_{role.upper()}',
+                        'detail': f'Child ({child["birt_raw"]}) born before {role} {par["name"]} ({par["birt_raw"]}).',
+                    }
+
+    return {'indis': indis, 'fams': fams, 'bio': bio_keys, 'privacy': privacy_keys}
+
+
+def cmd_gedcom_diff_review(args: argparse.Namespace) -> dict[str, Any]:
+    if args.demo:
+        old_raw = DEMO_DIFF_OLD
+        new_raw = DEMO_DIFF_NEW
+        old_label = 'SYNTHETIC_DEMO_V1'
+        new_label = 'SYNTHETIC_DEMO_V2'
+    else:
+        if not args.old or not args.new:
+            raise ValueError('Provide both --old <prev.ged> and --new <curr.ged>, or pass --demo.')
+        old_raw = open(args.old, encoding='utf-8-sig', errors='replace').read()
+        new_raw = open(args.new, encoding='utf-8-sig', errors='replace').read()
+        old_label = args.old
+        new_label = args.new
+
+    cur_yr = int(args.current_year)
+    s_old = _snapshot_gedcom(old_raw, cur_yr)
+    s_new = _snapshot_gedcom(new_raw, cur_yr)
+
+    old_ids = set(s_old['indis'].keys())
+    new_ids = set(s_new['indis'].keys())
+
+    added_indis = []
+    removed_indis = []
+    modified_indis = []
+    dropped_source_regressions = []
+    unsourced_new_additions = []
+    secondary_tree_only_regressions = []
+
+    for x in sorted(new_ids - old_ids):
+        rec = s_new['indis'][x]
+        added_indis.append({'xref': x, 'name': rec['name'], 'birt': rec['birt_raw'], 'deat': rec['deat_raw'], 'source_count': rec['source_count']})
+        if rec['source_count'] == 0:
+            unsourced_new_additions.append({
+                'xref': x, 'name': rec['name'],
+                'detail': 'Newly added individual has ZERO GEDCOM SOUR citations.',
+            })
+        elif rec['user_tree_only']:
+            secondary_tree_only_regressions.append({
+                'xref': x, 'name': rec['name'], 'sources': rec['resolved_sources'],
+                'detail': 'ORIGINAL ACT GATE: Newly added individual is cited SOLELY to a secondary/crowdsourced tree (NosOrigines/WikiTree/Ancestry Tree/etc.); consult the original act (acte original) before upgrading beyond Grade C/D!',
+            })
+
+    for x in sorted(old_ids - new_ids):
+        rec = s_old['indis'][x]
+        removed_indis.append({'xref': x, 'name': rec['name']})
+
+    for x in sorted(old_ids & new_ids):
+        o = s_old['indis'][x]
+        n = s_new['indis'][x]
+        changes = {}
+        for fld in ('name', 'birt_raw', 'birt_place', 'deat_raw', 'deat_place', 'source_count'):
+            if o[fld] != n[fld]:
+                changes[fld] = {'old': o[fld], 'new': n[fld]}
+        if changes:
+            modified_indis.append({'xref': x, 'name': n['name'], 'changes': changes})
+        if n['source_count'] < o['source_count']:
+            dropped_source_regressions.append({
+                'xref': x, 'name': n['name'],
+                'old_source_count': o['source_count'], 'new_source_count': n['source_count'],
+                'detail': f'CITATION REGRESSION: {n["name"]} ({x}) LOST {o["source_count"] - n["source_count"]} SOUR citation(s)!',
+            })
+        if n['user_tree_only'] and not o['user_tree_only']:
+            secondary_tree_only_regressions.append({
+                'xref': x, 'name': n['name'], 'sources': n['resolved_sources'],
+                'detail': 'ORIGINAL ACT GATE: Citation regressed to secondary/crowdsourced tree only!',
+            })
+
+    # Family edge diffs & new unsourced parent->child bottlenecks
+    old_fams, new_fams = s_old['fams'], s_new['fams']
+    added_fams = sorted(set(new_fams) - set(old_fams))
+    removed_fams = sorted(set(old_fams) - set(new_fams))
+    new_unsourced_family_links = []
+    for fx in added_fams:
+        f = new_fams[fx]
+        if f['source_count'] == 0:
+            new_unsourced_family_links.append({
+                'family_xref': fx,
+                'parents': [p for p in (f['husb'], f['wife']) if p],
+                'children': f['chil'],
+                'detail': f'Newly added FAM {fx} links parents->children with ZERO family SOUR citations.',
+            })
+    for fx in sorted(set(old_fams) & set(new_fams)):
+        if new_fams[fx]['source_count'] < old_fams[fx]['source_count']:
+            dropped_source_regressions.append({
+                'family_xref': fx,
+                'old_source_count': old_fams[fx]['source_count'],
+                'new_source_count': new_fams[fx]['source_count'],
+                'detail': f'CITATION REGRESSION: FAM {fx} lost SOUR citation(s).',
+            })
+
+    new_bio_regressions = [v for k, v in s_new['bio'].items() if k not in s_old['bio']]
+    resolved_bio_fixes = [v for k, v in s_old['bio'].items() if k not in s_new['bio']]
+    new_privacy_regressions = [v for k, v in s_new['privacy'].items() if k not in s_old['privacy']]
+
+    critical_count = len(dropped_source_regressions) + len(new_bio_regressions) + len(new_privacy_regressions)
+    warn_count = len(unsourced_new_additions) + len(secondary_tree_only_regressions) + len(new_unsourced_family_links)
+    if critical_count > 0:
+        gate_status = 'FAIL_CRITICAL_REGRESSIONS'
+    elif warn_count > 0:
+        gate_status = 'WARN_UNVERIFIED_OR_SECONDARY_ADDITIONS'
+    else:
+        gate_status = 'PASS_CLEAN_GPS_DIFF'
+
+    # Build Two-Tier Agent Review Brief (Sonnet/Flash Hygiene + Opus/Pro Directional Strategy)
+    tier1_hygiene = []
+    for item in new_privacy_regressions:
+        tier1_hygiene.append(f"[PRIVACY BLOCKER] Mask or verify death for {item['name']} ({item['xref']}): {item['detail']}")
+    for item in new_bio_regressions:
+        tier1_hygiene.append(f"[BIO BLOCKER] Fix impossible chronology on {item['name']} ({item['xref']}): {item['detail']}")
+    for item in dropped_source_regressions:
+        tier1_hygiene.append(f"[CITATION REGRESSION] Restore dropped SOUR tag(s): {item['detail']}")
+    for item in secondary_tree_only_regressions:
+        tier1_hygiene.append(f"[ACTE ORIGINAL GATE] Replace secondary-tree-only citation on {item['name']} ({item['xref']}) ({', '.join(item['sources'])}) with primary original act image.")
+    for item in unsourced_new_additions:
+        tier1_hygiene.append(f"[MISSING SOUR] Attach Evidence Explained SOUR record to newly added {item['name']} ({item['xref']}).")
+    if not tier1_hygiene:
+        tier1_hygiene.append('PASS: No hygiene, privacy, chronological, or citation regressions detected in this GEDCOM diff.')
+
+    tier2_directional = []
+    for fl in new_unsourced_family_links:
+        tier2_directional.append(
+            f"Verify parent-child bridge in {fl['family_xref']} (parents={fl['parents']}, children={fl['children']}) "
+            "using TWO independent primary record classes (e.g., original parish baptism/marriage act + census/notarial/probate record)."
+        )
+    for item in secondary_tree_only_regressions:
+        tier2_directional.append(
+            f"Deep Primary Verification Target: {item['name']} ({item['xref']}) currently leans only on {', '.join(item['sources'])}. "
+            "If Quebec/French-Canadian, hand off to human for original acte via FREE BAnQ card (PRDH-IGD) or SGVQ (~$50 CAD/yr -> GénéalogieQuébec/Drouin + BMS2000). "
+            "If US/UK/European, pull official state death/birth cert or parish scan before advancing upstream."
+        )
+    if not tier2_directional:
+        tier2_directional.append('Run `gedcom-bottlenecks` on the updated GEDCOM to select the highest-leverage upstream ancestor for the next deep research cycle.')
+
+    out: dict[str, Any] = {
+        'tool': 'gedcom-diff-review',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'review_gate_status': gate_status,
+        'old_source': old_label,
+        'new_source': new_label,
+        'diff_summary': {
+            'old_individuals': len(old_ids),
+            'new_individuals': len(new_ids),
+            'added_individuals_count': len(added_indis),
+            'removed_individuals_count': len(removed_indis),
+            'modified_individuals_count': len(modified_indis),
+            'added_families_count': len(added_fams),
+            'removed_families_count': len(removed_fams),
+            'critical_regressions_count': critical_count,
+            'unverified_or_secondary_warnings_count': warn_count,
+            'biological_issues_resolved_count': len(resolved_bio_fixes),
+        },
+        'entity_changes': {
+            'added_individuals': added_indis,
+            'removed_individuals': removed_indis,
+            'modified_individuals': modified_indis,
+            'added_families': added_fams,
+            'removed_families': removed_fams,
+        },
+        'regression_gates': {
+            'dropped_source_regressions': dropped_source_regressions,
+            'secondary_tree_only_regressions': secondary_tree_only_regressions,
+            'unsourced_new_additions': unsourced_new_additions,
+            'new_unsourced_family_links': new_unsourced_family_links,
+            'new_biological_regressions': new_bio_regressions,
+            'resolved_biological_fixes': resolved_bio_fixes,
+            'new_privacy_regressions': new_privacy_regressions,
+        },
+        'two_tier_agent_review_brief': {
+            'tier_1_fast_hygiene_review_sonnet_or_flash': tier1_hygiene,
+            'tier_2_deep_directional_strategy_opus_or_pro': tier2_directional,
+            'human_in_the_loop_archive_rule': (
+                'AI agents CANNOT access paywalled or society-gated primary archives (e.g., GénéalogieQuébec/Drouin, BMS2000, '
+                'PRDH-IGD, Ancestry, Newspapers.com, Fold3, or Radware/WAF-protected BAnQ/LAC). When a line needs an original act '
+                'behind a paywall or library card, stop and hand off exact search parameters to the human researcher — never substitute a user tree!'
+            ),
+        },
+    }
+    if args.demo:
+        out['demo_notice'] = (
+            'SYNTHETIC DEMO DIFF — v1->v2 plants 1 primary-sourced addition (@I3@), 1 dropped SOUR regression (@I1@), '
+            '1 NosOrigines-only secondary-tree + death-before-birth error (@I4@), 1 unmasked 1995 living leak (@I5@), and 1 unsourced FAM link (@F2@).'
+        )
+    return out
+
+
+GLOBAL_FREE_HANDOFF_REGIONS: dict[str, dict[str, Any]] = {
+    'us': {
+        'label': 'United States (All 50 States + DC + Territories)',
+        'step_1_free_live_cli_tools': [
+            'us_vital_census_cli.py mo-death-certs (LIVE MO 1910-1975 official Death Cert PDFs)',
+            'us_vital_census_cli.py ga-vital-certs (LIVE GA 1919-1943 Death Cert JPEGs, Marriages, Colonial Wills)',
+            'us_vital_census_cli.py reclaim-the-records (LIVE 69 FOIA collections: MD & ID actual certs + 16+ state indexes)',
+            'us_vital_census_cli.py census1950 + iiif-download + pdf-bsearch (LIVE NARA 1950 Census + O(log N) state index OCR)',
+            'newspaper_mining_cli.py loc-chronam + open-oni-news (PA/GA/NE) + ohio-memory-news (LIVE 20M+ US newspaper pages + OCR + IIIF crops)',
+            'military_records_cli.py va-master-and-wwi-ny + state-military-archives + nara-search (LIVE 7M+ VA Master Index + GA/AL/NARA)',
+            'open_archives_cli.py state-digital-hubs (LIVE MA/GA/IL/MO/SC free state hubs!) + wikitree-source-leads + ia-address',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'FamilySearch.org (100% FREE account): US Federal Censuses 1790-1950, Full-Text Search (2B+ unindexed deeds, probate & wills!), Freedmen\'s Bureau, WWI/WWII drafts, state vital microfilms.',
+            'FREE State Official Portals (human browser): NYC Municipal Archives (13.3M B/M/D scans), PA PHMC Birth/Death Indexes, Utah Death Certs, West Virginia Vital Research Records, Arizona Birth/Death PDFs, Michiganology, Washington Digital Archives, FamilySearch Free State Collections.',
+            'BLM GLO Records (glorecords.blm.gov): FREE original Federal Land Patents & Homestead records.',
+            'USGenWeb & County Volunteer Projects + Reclaim The Records (archive.org): FREE public-domain transcriptions & FOIA scans.',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE US Public Library Card: Grants $0 in-branch (and often remote!) access to Ancestry Library Edition, HeritageQuest Online, Fold3 Library Edition, NewsBank / America\'s GenealogyBank, Newspapers.com Library, and ProQuest Historical Newspapers!',
+            'FREE FamilySearch Affiliate Libraries & Centers (6,000+ free locations worldwide): Unlocks restricted original vital, probate, and parish microfilms at $0 cost.',
+            'FREE Interlibrary Loan (ILL): Borrow county histories, state archive microfilms, and out-of-print genealogies from state libraries for $0.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Distinguish PRIMARY vs SECONDARY fields on Death Certificates (death date/cause = Primary; parents\' names & birthplaces = Secondary informant memory — ALWAYS verify informant name!).',
+            '2. Verify original handwritten census image (never trust OCR indexes — check street address, immigration year, citizenship AL/PA/NA, 1900/1910 children born/living, 1940 circled-X informant).',
+            '3. Check loose county probate packets, deeds (grantor/grantee + dower release), and FAN-club neighbors/witnesses — not just index abstracts.',
+            '4. Cross-check at least TWO independent primary record classes (e.g., vital cert + census/probate/draft card) before upgrading to GPS Grade A/B.',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY if free state portals + free library Ancestry/Fold3/NewsBank + FamilySearch Affiliate Library fail: state non-certified vital copy ($5-$25, e.g., PA State Archives $5), SSA Form SS-5 FOIA, or state genealogical societies (NEHGS, NYG&B, GSP, OGS).',
+    },
+    'canada-quebec': {
+        'label': 'Canada — Quebec / New France (1608–Present)',
+        'step_1_free_live_cli_tools': [
+            'open_archives_cli.py wikitree-source-leads / acadian_quebec_cajun_cli.py wikitree-source-leads (LIVE WikiTree primary-citation pointer extraction -> PRDH, Fichier Origine, BAnQ, FamilySearch)',
+            'acadian_quebec_cajun_cli.py resolve-dit-and-anglicization + nara-franco-american (LIVE St. Albans M1464 border crossings + 88 dit-clusters & 76 calques)',
+            'acadian_quebec_cajun_cli.py ia-acadian-quebec + wikidata-new-france + europeana-acadian-france',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'FamilySearch.org (100% FREE): "Quebec, Catholic Parish Registers, 1621-1979" — millions of ORIGINAL handwritten parish register scans free to browse by parish & year!',
+            'BAnQ Numérique / Advitam (banq.qc.ca — 100% FREE in human browser): Original civil greffes parish registers, notarial contrats de mariage, inventaires après décès, and seigneurial aveux!',
+            'Fichier Origine (fichierorigine.com — 100% FREE worldwide): Peer-reviewed European origin dossiers & French baptismal acts of New France pioneers (FQSG).',
+            'Library and Archives Canada / BAC (bac-lac.gc.ca — 100% FREE in human browser): Canadian censuses (1851-1931), WWI CEF dossiers (RG 150), and immigration rolls.',
+            'NosOrigines (nosorigines.qc.ca) & WikiTree: FREE secondary starting hypotheses ONLY — NEVER cite as proof without reading the acte original!',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE BAnQ Quebec Library Card (banq.qc.ca — $0 for Quebec residents!): Grants FREE remote access to PRDH-IGD (1621-1849 complete New France parish reconstitution) AND Genealogy databases at BAnQ!',
+            'FREE Municipal Public Libraries in Quebec & Canada: Many branches provide free in-library access to GénéalogieQuébec, PRDH, Ancestry Library, and BMS2000.',
+            'FREE FamilySearch Affiliate Libraries: Unlock restricted Quebec Catholic & non-Catholic parish microfilms at $0.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Read the handwritten ACTE ORIGINAL (baptême/mariage/sépulture) — record exact parish, register year, act number (B./M./S.), and act date vs. event date.',
+            '2. Record full name + dit-alias AND mother\'s MAIDEN surname (Quebec Catholic registers ALWAYS record women under their birth surname!).',
+            '3. Note whether parents are living or deceased ("feu/défunt"), residences, godparents (parrain/marraine), witnesses (témoins), and signatures vs. "ont déclaré ne savoir signer".',
+            '4. Inspect Catholic dispenses de consanguinité (3e/4e degré) and BAnQ notarial contrats de mariage; cross-reference at least TWO independent primary acts (croiser vos sources)!',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY if you want faster indexed searching or hit a gap outside free FamilySearch/BAnQ: local societies like Société généalogique virtuelle du Québec (SGVQ, ~$50 CAD/yr bundling GénéalogieQuébec/Drouin, BMS2000 & MyHeritage) directly support local archivists — never required for free primary research!',
+    },
+    'canada-other': {
+        'label': 'Canada — Maritimes, Ontario, Prairies, BC & Territories',
+        'step_1_free_live_cli_tools': [
+            'commonwealth_cli.py ia-commonwealth + uk-gazette-commonwealth + wikidata-commonwealth + privacy-window',
+            'acadian_quebec_cajun_cli.py nara-franco-american (St. Albans M1464/M1461 border crossings & Red River RG 75)',
+            'open_archives_cli.py wikitree-source-leads (extracts PANB, NS Archives, LAC & Ontario RG 80 pointers)',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Library and Archives Canada (bac-lac.gc.ca — 100% FREE in browser): 1851-1931 Censuses (1901/1911 give exact birthdates!), 620k+ WWI CEF dossiers (RG 150), RG 15 Métis Scrip affidavits, British Home Children.',
+            'Provincial Archives of New Brunswick (PANB RS141) & Nova Scotia Archives (archives.novascotia.ca): 100% FREE online civil birth/marriage/death scans!',
+            'Royal BC Museum Archives, Manitoba Vital Stats Index, Peel\'s Prairie Provinces & Canadiana.ca (CRKN): 100% FREE digitized primary records & newspapers.',
+            'FamilySearch.org (100% FREE): Ontario Civil Registration (RG 80, 1869+), county land/probate microfilms.',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE Canadian Public Library Card (Toronto PL, Ottawa PL, Vancouver PL, Calgary PL, Halifax PL, etc.): Unlocks Ancestry Library Edition, ProQuest Historical Canadian Newspapers (Globe & Mail, Toronto Star), and local directories for $0!',
+            'FREE FamilySearch Affiliate Libraries unlock restricted Ontario & provincial microfilms.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Cross-check 1901 & 1911 Canadian Censuses (exact birth day/month/year + immigration year!) against provincial civil B/M/D scans.',
+            '2. Watch for circular Canada<->US migration across St. Albans (M1464) & Detroit/Port Huron (M1478) manifests.',
+            '3. Check WWI CEF Attestation Papers (front AND back!) for exact birth parish, next of kin, and physical description.',
+            '4. Cross-check at least TWO independent primary records before upgrading to GPS Grade A/B.',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY if free LAC/PANB/NS/FamilySearch/library access is insufficient: provincial societies (OGS Ontario, MGS, SGS, BGS) or provincial archive copy orders.',
+    },
+    'uk': {
+        'label': 'United Kingdom (England, Wales, Scotland, Channel Islands & Isle of Man)',
+        'step_1_free_live_cli_tools': [
+            'uk_genealogy_cli.py old-bailey (LIVE 203k+ 1674-1913 trials + scan links) + uk-gazette (LIVE 1665+ London/Edinburgh/Belfast) + dnb-search + gro-decode',
+            'open_archives_cli.py wellcome (Bills of Mortality/hospital registers) + wikitree-source-leads + open-library',
+            'celtic_britain_cli.py decode-celtic-names + highland-clearance-and-mining-bridge',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'FreeUKGEN (100% FREE open-source volunteer projects!): FreeBMD (freebmd.org.uk — 300M+ England & Wales civil B/M/D indexes 1837-1992), FreeREG (freereg.org.uk — original parish baptisms/marriages/burials!), FreeCEN (freecen.org.uk — 1841-1891 censuses!).',
+            'GRO England & Wales Online Index (gro.gov.uk — FREE account): Reveals mother\'s maiden surnames back to 1837 (74 years earlier than FreeBMD!) and exact age at death back to 1837!',
+            'National Library of Wales (library.wales — 100% FREE): Digitized pre-1858 Welsh probate wills & Welsh Newspapers Online!',
+            'NLS Scotland (digital.nls.uk — 100% FREE): 700+ Scottish Post Office Directories (1773-1911), historic OS maps, and Data Foundry.',
+            'Online Parish Clerks (Cornwall OPC, Lancashire OPC, Dorset OPC, Sussex OPC, Wiltshire OPC — 100% FREE volunteer original transcriptions!) & FamilySearch UK parish/census microfilms.',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE UK Public Library Card: Nearly every UK county/borough library gives FREE in-library access to Ancestry Library Edition, Findmypast, AND the British Newspaper Archive (BNA)!',
+            'FREE National Archives (Kew) & Regional Record Offices: Free on-site access to original PCC wills, WO/ADM military rolls, and local parish registers.',
+            'FREE FamilySearch Centers/Affiliate Libraries unlock restricted UK Bishop\'s Transcripts and parish microfilms.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Remember UK 1841 Census age-rounding rule (ages >=15 rounded DOWN to nearest multiple of 5!) and pre-1752 Lady Day double-dating (Scotland switched Jan 1 in 1600; England/Wales in 1752!).',
+            '2. Never rely on a FreeBMD/GRO index line alone for parents — verify via original parish baptism/marriage scan (FreeREG/OPC/FamilySearch), census cluster, or certificate.',
+            '3. Record father\'s occupation, street/parish residence, marriage witnesses (often siblings/in-laws!), and signature vs. "X mark".',
+            '4. Cross-check civil/parish entries against probate calendars, UK Gazettes, and 1851-1911 censuses (exact birth parish!).',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY when free FreeREG/OPC/FamilySearch/library portals lack the scan: GRO £3 instant digital PDFs (England & Wales), ScotlandsPeople pay-per-view credits (Scotland statutory & OPR originals), or county Family History Societies.',
+    },
+    'ireland': {
+        'label': 'Ireland (All 32 Counties — Republic & Northern Ireland)',
+        'step_1_free_live_cli_tools': [
+            'ulster_scots_cli.py proni-wills (LIVE PRONI Will Calendars) + irish-deeds (LIVE 1708-1929 Registry of Deeds fire survivor!) + historic-graves + igp-scan',
+            'irish_all32_cli.py historicgraves + uk-gazette-ireland + ia-irish + wikidata-irish-places + decode-irish-hierarchy',
+            'open_archives_cli.py wikitree-source-leads',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'IrishGenealogy.ie (100% FREE official government scans!): Original civil Birth (1864+), Marriage (1845+ Prot / 1864+ all), and Death (1864+) register images!',
+            'National Library of Ireland Catholic Parish Registers (registers.nli.ie — 100% FREE!): Original pre-1880 Catholic parish microfilm scans for all 32 counties!',
+            'National Archives of Ireland (census.nationalarchives.ie — 100% FREE!): Complete 1901 & 1911 Census images, Tithe Applotment Books, Soldiers\' Wills, and 1908 Old Age Pension 1841/1851 Census Search Forms!',
+            'AskAboutIreland (askaboutireland.ie — 100% FREE): Complete Griffith\'s Valuation (1847-1864) + mapped townland boundaries!',
+            'PRONI eCatalogue & Valuation Revision Books (nidirect.gov.uk — FREE) + Registry of Deeds Index Project (irishdeedsindex.net — FREE volunteer project!) + IGP-Web + HistoricGraves.com!',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE Irish & Northern Irish Public Libraries (Libraries NI, Dublin City Library, etc.): Free in-branch access to Irish Newspaper Archive, Findmypast, and Ancestry!',
+            'FREE FamilySearch Affiliate Libraries: Unlock filmed Registry of Deeds memorial volumes (1708-1929) & Petty Sessions order books at $0!',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Lock the exact 6-level hierarchy: Townland -> Civil Parish -> Catholic Parish -> Barony -> Poor Law Union (Registration District) -> County!',
+            '2. Always read the ORIGINAL scan on IrishGenealogy.ie or registers.nli.ie — check townland of residence, father\'s occupation, mother\'s maiden surname, informant/witnesses, and baptism sponsors (godparents)!',
+            '3. Bridge the 1922 Four Courts fire via 1901/1911 censuses + 1908 Old Age Pension forms + Griffith\'s Valuation + Valuation Revision Books + Registry of Deeds + PRONI Will Calendars.',
+            '4. Cross-check at least TWO independent sources (never merge homonyms sharing only a county name like "Cork" or "Tyrone").',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY for unindexed pre-1864 Northern/local church transcripts missing from NLI/FamilySearch: GRONI pay-per-view credits (post-1922 NI), RootsIreland (county heritage centers), or Ulster Historical Foundation.',
+    },
+    'france-belgium': {
+        'label': 'France, Belgium (Wallonia & Flanders) & Romandy',
+        'step_1_free_live_cli_tools': [
+            'francophone_cli.py insee-deaths (LIVE 27M+ 1970-present French deaths w/ exact birth commune!) + communes + idref-authorities + republican-date',
+            'benelux_cli.py benelux-places + delpher-sru + europeana-benelux',
+            'open_archives_cli.py wikitree-source-leads + openarch',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'French Archives départementales & municipales (100% FREE public right in France!): Nearly all 101 French departments publish ORIGINAL digitized état civil (1792-1920+), registres paroissiaux (1500s-1792), Tables décennales, censuses, and Series 1 R Registres matricules militaires completely FREE online!',
+            'Base Léonore (Legion of Honour dossiers — birth certs & service records) & Mémoire des Hommes (WWI/WWII/Napoleonic soldiers) — 100% FREE!',
+            'Belgian State Archives (agatha.arch.be — 100% FREE account!): Original digitized Belgian civil & parish registers!',
+            'Geneanet (free basic search) & FamilySearch Belgium/France: Use free indexes ONLY to locate exact commune + year + act number, then open the FREE original scan at the Archives départementales or agatha.arch.be!',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE French Municipal & Departmental Reading Rooms (Archives départementales): Free on-site access to notarial minutes (contrats de mariage, inventaires après décès) and Tables des Successions et Absences (3 Q).',
+            'FREE Mairie (Town Hall) requests: French citizens/descendants can request public-domain (>75/100 yr) acte intégral copies free by mail/online.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Read the full ACTE ORIGINAL (not a table décennale or Geneanet index!) — record exact commune, date (convert Republican An I-An XIV via republican-date), parents\' ages/professions/residences, and witnesses (témoins).',
+            '2. ALWAYS inspect MENTIONS MARGINALES (margin notes added after 1897 for marriages and after 1945 for deaths — one birth act can reveal the entire life timeline!).',
+            '3. Check Tables décennales (10-year indexes) first to locate the exact date, then jump straight to that date in the free departmental register.',
+            '4. Cross-check birth + marriage (names deceased parents\' death dates!) + recensement (census) + registre matricule (1 R).',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY if an index saves time in unindexed 17th-c. parishes: local French cercles généalogiques (FFG / GeneaBank), Filae, or Geneanet Premium — NEVER required because original French/Belgian scans are FREE online!',
+    },
+    'dach': {
+        'label': 'Germany, Austria, Switzerland (DACH) & Former Eastern Territories',
+        'step_1_free_live_cli_tools': [
+            'dach_archives_cli.py matricula (LIVE Matricula Online Catholic parish books!) + wikisource-bio + gnd-gazetteer + dnb-ofb + foko-lookup + kurrent-variants',
+            'paleography_dates_cli.py feast-day (incl. 1700-1775 German Protestant Easter quirk in 1724/1744!) + batch-htr-manifest',
+            'open_archives_cli.py wikitree-source-leads + openarch (Rhineland border)',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Matricula Online (data.matricula-online.eu — 100% FREE!): Millions of ORIGINAL Catholic Kirchenbücher scans across Germany, Austria, Poland, Luxembourg, Bosnia & Serbia!',
+            'CompGen / Verein für Computergenealogie (genealogy.net — 100% FREE volunteer open-data!): Ortsfamilienbücher (OFB), GOV Historic Gazetteer, FOKO (1.28M surname-town links), WWI Verlustlisten (8.5M entries!), and DES address-book transcriptions!',
+            'FREE German State Archives online: LAGIS Hessen (Standesamt civil scans!), Landesarchiv Baden-Württemberg, Arcinsys (Lower Saxony/Hesse), Landesarchiv NRW (DFG-Viewer), Berlin Landesarchiv (via Ancestry/free index crosswalks), and Polish Szukaj w Archiwach (for Silesia/Pomerania/Prussia!).',
+            'FREE Austrian ANNO (newspapers), DÖW & Swiss Cantonal Archives (Bern, Zurich, Basel, Vaud, Geneva free scans!).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Affiliate Libraries: Unlock thousands of restricted German/Austrian/Swiss civil & church microfilms (especially Protestant parishes & Standesamt civil registers) at $0!',
+            'FREE German & Swiss Municipal Archives / Standesamt inquiries for open records past PStG cutoffs (110 yr births / 80 yr marriages / 30 yr deaths).',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Read original Kurrentschrift/Latin hand directly (watch u-Bogen vs n/e, long-s, feminine -in suffix like "Müllerin", and Antiqua switches for surnames).',
+            '2. Convert liturgical feast dates (e.g., "14. p. Trin." — watch the 1724 & 1744 German Protestant 1-week Easter offset!) and double-check Standesamt vs. Kirchenbuch dates.',
+            '3. Record Taufpaten (godparents/sponsors — crucial for separating same-name villagers!), house numbers (Hausnummer), confession, and marginal death/marriage annotations.',
+            '4. Cross-check Ortsfamilienbücher (secondary compilations!) against original Matricula/Standesamt/FamilySearch scans before grading Tier A.',
+        ],
+        'optional_paid_or_society_last_resort': 'ONLY for Protestant German Kirchenbücher not filmed on FamilySearch or free state portals: Archion.de (time-limited pass) or regional DAGV societies.',
+    },
+    'italy': {
+        'label': 'Italy (Peninsula, Sicily, Sardinia & Pre-1861 States)',
+        'step_1_free_live_cli_tools': [
+            'italian_archives_cli.py salerno (LIVE >548k Liste di Leva) + cosenza (LIVE PosterCosenza) + messina + surname-triangulate (Cognomix commune micro-geolocation!)',
+            'open_archives_cli.py wikitree-source-leads + europeana',
+            'us_vital_census_cli.py census1950 + mo-death-certs + ga-vital-certs (Emigrant-Sibling Bridge to lock exact Italian comune!)',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Portale Antenati (antenati.cultura.gov.it — 100% FREE official Italian State Archives in human browser!): Millions of ORIGINAL Stato Civile (Nati, Matrimoni, Morti, Allegati/Processetti) scans back to 1809/1820! (Cloud IPs get HTTP 403; humans browse completely FREE.)',
+            'FamilySearch.org (100% FREE): Massive Italian Stato Civile (Tribunale & State Archive) collections (1809-1940s) + Full-Text Search!',
+            'ItalianParishRecords.org (100% FREE volunteer directory) & Provincial Archivi di Stato conscription portals (Salerno, Cosenza, Messina, Udine, Venice, etc.).',
+            'Free PEC / email requests directly to Italian Comuni (Ufficio di Stato Civile) & Archivi di Stato for post-1865 acts not yet online.',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Centers & Affiliate Libraries: Unlock locked Italian Tribunale microfilms (1866-1940s) completely FREE!',
+            'FREE US/Canadian/Argentine public library cards unlock ship manifests & naturalization records naming the exact Italian comune and frazione.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Read BOTH the front act AND the side MARGIN NOTES (annotazioni marginali — birth acts routinely record the exact date, place, and spouse of marriage AND death decades later!).',
+            '2. Always pull Matrimoni ALLEGATI / PROCESSETTI (marriage packets!) — they bundle copies of bride/groom birth acts PLUS parents\' and grandparents\' death acts spanning 3 generations!',
+            '3. Note the mother\'s MAIDEN surname (Italian civil acts ALWAYS keep women\'s birth surnames!), exact street/frazione, father\'s age & occupation, and pre-1865 renamed comuni (e.g., Castania -> Castell\'Umberto).',
+            '4. Cross-check US/emigrant dates (remember death-cert/SS-5 month conflicts!) directly against the Italian Nati act and Liste di Leva.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost ALL Italian civil records are 100% FREE on Antenati, FamilySearch, and State Archives — paid services are rarely needed unless hiring an on-site researcher for unfilmed pre-1809 parish registers.',
+    },
+    'benelux': {
+        'label': 'Netherlands, Flanders & Luxembourg (+ Dutch Colonial Corridors)',
+        'step_1_free_live_cli_tools': [
+            'open_archives_cli.py openarch (LIVE 260M+ OpenArchieven.nl DTB & civil records!) + wikitree-source-leads',
+            'benelux_cli.py delpher-sru (LIVE 100M+ KB Delpher historic newspapers + :ocr!) + benelux-places + dutch-name-analyze',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'OpenArchieven.nl & WieWasWie.nl (100% FREE search): Direct links to original scans at Dutch regional/municipal archives!',
+            'Regional Dutch & Flemish Archives (100% FREE original scans!): Stadsarchief Amsterdam, Nationaal Archief (Den Haag — incl. Suriname/Indies Slavenregisters & VOC!), Zeeuws Archief, BHIC, Groninger Archieven, Gelders Archief, Archieven.nl.',
+            'KB Delpher (delpher.nl — 100% FREE): 100M+ historic Dutch, Indies & Suriname newspapers (familieberichten!) and books.',
+            'FamilySearch Netherlands & Belgium (100% FREE): Huwelijksbijlagen (marriage supplements — goldmine 3-generation packets!) and Bevolkingsregisters (population registers!).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Affiliate Libraries unlock restricted Dutch Huwelijksbijlagen & Belgian civil microfilms at $0.',
+            'FREE municipal/regional reading rooms provide Bevolkingsregisters & Notarieel Archief scans.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Always follow OpenArchieven/WieWasWie links to the ORIGINAL scan (Burgerlijke Stand 1811+ or DTB Doop/Trouwen/Begraven pre-1811).',
+            '2. Pull HUWELIJKSBIJLAGEN (marriage supplements) and BEVOLKINGSREGISTERS (household registers tracking every address move & child!).',
+            '3. Respect pre-1811 patronymic shifts & tussenvoegsels (van, de, van der) and reject the 1811 "Napoleonic protest surname" myth.',
+            '4. Respect Dutch 100/75/50 privacy windows and cross-check KB Delpher familieberichten against civil acts.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost ALL Dutch/Benelux archives are 100% FREE online; CBG Persoonskaarten (post-1938 deceased individuals) charge a small statutory fee only when ordering post-1938 cards.',
+    },
+    'nordics': {
+        'label': 'Nordic Countries (Sweden, Norway, Denmark, Finland & Iceland)',
+        'step_1_free_live_cli_tools': [
+            'nordic_archives_cli.py digitalarkivet-no (LIVE National Archives of Norway censuses 1801-1920 & church books!) + riksarkivet-se (LIVE Swedish National Archives CC0!) + nb-no + libris-se + ksamsok-se + nordic-name-shift',
+            'arctic_finnic_cli.py riksarkivet-finnic-sami + nb-no-sami-kven + karelian-evacuee-router + finnic-surname-fennicization',
+            'newspaper_mining_cli.py nb-no-newspapers (LIVE 3.9M+ Norwegian newspapers) + open_archives_cli.py wikitree-source-leads',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Sweden Riksarkivet (sok.riksarkivet.se — 100% FREE since 2018!): Original digitized kyrkböcker (birth/marriage/death), husförhörslängder (household examination rolls tracking EVERY move!), bouppteckningar (estate inventories), and censuses!',
+            'Norway Digitalarkivet (digitalarkivet.no — 100% FREE!): Original digitized kirkebøker, 1801-1920 censuses, emigration protocols, and probate registers (skifteprotokoller)!',
+            'Denmark Rigsarkivet Arkivalieronline (sa.dk — 100% FREE!): Complete original Danish & Danish West Indies kirkebøger, censuses, and probate extracts!',
+            'Finland Kansallisarkisto Astia (astia.narc.fi — 100% FREE!) + HisKi (hiski.genealogia.fi — FREE volunteer parish index!) + Katiha (Ceded Karelia evacuees!).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE National Library of Norway (nb.no) & Swedish/Danish/Finnish public libraries: Thousands of digitized bygdebøker (local farm histories) and newspapers free online or via Nordic library cards!',
+            'FREE FamilySearch Affiliate Libraries unlock restricted Nordic microfilms & US Scandinavian-American parish records.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Track families across HUSFÖRHÖRSLÄNGDER / RIPPIKIRJAT (household examination books!) — always follow the "moved from / moved to" (inflyttad/utflyttad) page references!',
+            '2. Never assume a fixed surname before ~1880-1900: separate patronymics (-son/-dotter/-sen/-datter), farm names (gårdsnavn/talonnimi), and Swedish soldier names (soldatnamn)!',
+            '3. Check bouppteckningar / skifteprotokoller (probate inventories) — they list every living heir, married daughters\' husbands, and emigrated children in America!',
+            '4. Cross-check HisKi / secondary bygdebøker directly against the FREE original scanned church book page (Riksarkivet / Digitalarkivet / sa.dk / Astia)!',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost ALL official Nordic national archives are 100% FREE online; optional paid color scans (ArkivDigital in Sweden, SSHY/FFHA in Finland) are purely convenience upgrades, never required!',
+    },
+    'central-east-europe': {
+        'label': 'Poland, Czechia, Slovakia, Ukraine, Hungary, Romania & Baltics',
+        'step_1_free_live_cli_tools': [
+            'central_euro_cli.py matricula + wikidata-placenames + kramerius-cz + archive-gazetteers + partition-router + decode-vital-terms',
+            'east_slavic_baltic_cli.py wikidata-slavic-baltic + europeana-baltic-slavic + decode-slavic-baltic-names + convert-julian-east-slavic',
+            'carpathian_danube_cli.py matricula-danube + wikidata-carpathian + decode-danube-names + convert-carpathian-dates',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Poland Szukaj w Archiwach (szukajwarchiwach.gov.pl — 100% FREE!) + Geneteka / PTG (geneteka.genealodzy.pl — 100% FREE volunteer index linking straight to free original scans!) + AGAD Warsaw (Eastern Galicia/Bug River!).',
+            'Czech Republic Regional Archives (100% FREE original matriky!): ActaPublica (Brno/Moravia), Porta fontium (Plzeň), DigiArchiv (Třeboň), AHMP (Prague), Zámrsk, Opava — zero paywall!',
+            'Estonia Saaga (ra.ee/dgs — FREE account), Latvia Raduraksti (raduraksti.arhivi.lv — FREE), Lithuania ePaveldas, FamilySearch Ukraine/Slovakia/Hungary/Romania free civil & church microfilms!',
+            'Matricula Online (free Catholic scans for Silesia, Burgenland, Vojvodina/Subotica) & OpenList / Pamyat Naroda (post-Soviet).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Centers & Affiliate Libraries: Essential $0 route to unlock restricted Polish, Slovak, Hungarian, Romanian, and Ukrainian filmed metrical books!',
+            'FREE Polish/Czech/Baltic regional volunteer societies (PTG, BaSIA, Poznan Project, PomGenBaza, Lubgens) publish millions of free indexed records.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Fix historical sovereignty & script first (Austrian Latin/German, Prussian German, Russian Cyrillic post-1868 in Congress Poland, Hungarian SURNAME-first & -né married-woman rule!).',
+            '2. Convert Julian Old Style vs. Gregorian dates accurately by country/regime (Russia/Ukraine 1918, Romania/Serbia 1919, Greece 1923).',
+            '3. Read the ORIGINAL scanned akt/metrika (not just Geneteka/index line) for house number, parents\' ages, mother\'s maiden surname, witnesses, and marginalia.',
+            '4. Cross-check Revision Lists (Revizskie skazki), Books of Residents (Księgi ludności), and church registers across at least TWO sources.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost ALL Polish, Czech, Baltic, and FamilySearch Central/Eastern European scans are 100% FREE; archive copy fees apply only when ordering unfilmed volumes directly from state archives.',
+    },
+    'iberia-latam': {
+        'label': 'Spain, Portugal, Brazil, Mexico, Caribbean & Latin America',
+        'step_1_free_live_cli_tools': [
+            'iberian_cli.py pt-geo + wikidata-iberia + europeana-iberia + arquivo-pt + decode-iberian-manuscript + route-iberia',
+            'latam_deep_subgroups_cli.py ibge-brazil + inegi-mexico + nara-latam-border + decode-casta-and-orthography + decode-dispensa-and-padron',
+            'hispanic_latam_cli.py parse-dual-surname + decode-br-matricula + cnj-processo + br-orthography',
+            'caribbean_creole_cli.py delpher-dutch-caribbean + uk-gazette-caribbean + nara-caribbean-panama',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Portugal Tombo.pt + Digitarq (Arquivos Distritais) + Azores CCA + Madeira ABM (100% FREE!): Original digitized parish baptisms, marriages, deaths, and Passaportes!',
+            'Spain PARES (pares.mcu.es — 100% FREE!): Pasajeros a Indias, Catastro de Ensenada, royal/military/notarial archives + Hemeroteca Digital BNE.',
+            'FamilySearch.org (100% FREE!): Massive digitized Mexico (Registro Civil 1859+ & Catholic parishes), Brazil (Cartórios & parishes), Peru/Bolivia/Colombia/Argentina/Chile/Puerto Rico/Cuba original images + Full-Text Search!',
+            'Brazil Hemeroteca Digital (bndigital.bn.gov.br — FREE), Arquivo Nacional SIAN (FREE!), Argentina CEMLA (free passenger search), Danish Rigsarkivet sa.dk (free USVI 1835-1911 censuses), French ANOM (free Antilles 1848).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Affiliate Libraries: Unlock locked Spanish, Mexican, Brazilian, and Latin American parish/civil microfilms for $0!',
+            'FREE Municipal/State Archives (Arquivo Público Estadual in Brazil, AGN Mexico, AGI Seville) publish digitized immigrant ship lists & land grants.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Leverage the 4-grandparent Catholic baptism & Informaciones Matrimoniales / Dispensas de Consanguinidad — one original marriage file often proves 3-4 generations!',
+            '2. Never mix up Spanish dual-surname order (Paterno + Materno) vs. Luso-Brazilian order (Materno + Paterno) — and remember Latin 7bre/8bre/9bre/Xbre = Sept/Oct/Nov/Dec!',
+            '3. Check BOTH Libros de Españoles AND Libros de Indios/Castas/Pardos/Esclavos in pre-1824 colonial parishes; verify OCR written numbers (sessenta vs setenta) directly on the scan.',
+            '4. Reject fake commercial "Sephardic surname lists" and verify every link across TWO independent original acts.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost ALL Iberian & Latin American archival scans are 100% FREE on Tombo.pt, PARES, SIAN, and FamilySearch; statutory cartório fees apply only for modern Inteiro Teor certificates.',
+    },
+    'australia-nz': {
+        'label': 'Australia & New Zealand',
+        'step_1_free_live_cli_tools': [
+            'commonwealth_cli.py qld-archives (LIVE QLD Wills, Immigrants, Convicts, Inquests!) + ia-commonwealth + uk-gazette-commonwealth + digitalnz + privacy-window',
+            'forced_labor_genealogy_cli.py qld-convicts-indenture (LIVE HO 11 123k+ convict rows!) + old-bailey-transportation',
+            'pacific_islander_cli.py qsa-south-sea-islanders + nara-pacific + wikidata-pacific',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'National Archives of Australia (recordsearch.naa.gov.au — 100% FREE!): 376k+ 100%-digitized WWI AIF service files (B2455), WWII files, immigration & naturalization files!',
+            'Trove (trove.nla.gov.au — 100% FREE in browser!): Australia\'s extraordinary digitized historic newspapers (1803-1954+), gazettes, and books!',
+            'Papers Past (paperspast.natlib.govt.nz — 100% FREE!) + NZ BDM Historical Search (bdmhistoricalrecords.dia.govt.nz — FREE!) + Auckland Museum Online Cenotaph (FREE!).',
+            'State Archives & FREE Historical BDM Indexes: Queensland BDM & QSA Open Data, NSW Registry BDM index, Public Record Office Victoria (PROV free digitized wills/probate!), Libraries Tasmania (FREE Convict Conduct Registers & Names Index!).',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE Australian State Library Card (SLNSW, SLV, SLQ, SLSA, SLWA, Libraries Tasmania) & NZ Public Libraries: Grants FREE remote/in-library access to Ancestry Library Edition, Findmypast, British Newspaper Archive, and Gale/ProQuest historical newspapers!',
+            'FREE FamilySearch Affiliate Libraries unlock restricted Australian/NZ/UK microfilms at $0.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Cross-check Trove / Papers Past funeral & death notices (often naming siblings & UK/Irish origin parish!) directly against state BDM indexes, PROV digitized wills, and NAA B2455 military files.',
+            '2. Check Australian Electoral Rolls (track exact street addresses & adult children!) and Tasmania Names Index / Convict Indents (exact native place & physical marks!).',
+            '3. Respect state BDM privacy cutoffs (`commonwealth_cli.py privacy-window`) and Māori Whakapapa / Aboriginal Stolen Generations (Link-Up / AIATSIS) cultural protocols.',
+            '4. Corroborate at least TWO independent primary records before upgrading to GPS Grade A/B.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost all Australian/NZ newspapers, military files, Tasmanian convicts, and Victorian wills are 100% FREE; state BDM transcript agents or SAG/NZSG are optional only for unindexed post-1856 state certificates.',
+    },
+    'jewish-holocaust': {
+        'label': 'Global Jewish Heritage (Ashkenazi, Sephardi, Mizrahi, Caucasus/Persian) & Holocaust Tracing',
+        'step_1_free_live_cli_tools': [
+            'jewish_archives_cli.py doew (LIVE Austria DÖW) + holocaust-cz (LIVE Terezín/Bohemia) + cdec (LIVE Italy/Libya/Rhodes) + openarch-nl + dm-soundex + reunify-plan',
+            'ashkenazi_pale_cli.py kramerius-cz + shtetl-exonyms + ia-yizkor-pale + kinnui-and-dm',
+            'sephardic_mizrahi_cli.py aiu-search (LIVE Paris AIU!) + cdec-mediterranean + expand-sephardic-names',
+            'caucasus_persian_jewish_cli.py 7dorim-graves (LIVE 9,307 Iranian Jewish graves!) + sfira-epigraphy (LIVE Caucasus!) + convert-dates',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'Yad Vashem Central Database of Shoah Victims\' Names (5M+ names — 100% FREE!): Read BOTH archival lists AND Pages of Testimony (check submitter name/relationship for living-relative leads!).',
+            'Arolsen Archives (collections.arolsen-archives.org — 100% FREE!) + FREE Arolsen Formal Inquiry Service (essential because millions of files are not yet name-indexed online!).',
+            'Routes to Roots Foundation (rtrfoundation.org — 100% FREE): Town-by-town surviving metrical-book inventory across Poland, Ukraine, Belarus, Lithuania & Moldova!',
+            'JRI-Poland Legacy (legacy.jri-poland.org), LitvakSIG All Lithuania Database, Gesher Galicia, JewishGen free search, Szukaj w Archiwach, AGAD Fond 300, Joods Monument (NL), Mémorial de la Shoah (FR), USHMM — ALL 100% FREE to search!',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE Humanitarian Tracing Bureaus for Family Reunification: Arolsen Child Search Branch, ICRC Restoring Family Links, Magen David Adom, DRK Suchdienst, JDC & HIAS archives — zero charge!',
+            'FREE Public Libraries & FamilySearch Affiliate Libraries unlock Yizkor books, US/UK passenger manifests, naturalization petitions, and locked Eastern European metrical films.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Never treat a Yad Vashem Page of Testimony or Yizkor book necrology as an official civil death certificate — cross-check against wartime transport lists, Arolsen, and surviving metrical books!',
+            '2. Always obtain the ORIGINAL metrical act image (Szukaj w Archiwach / AGAD / FamilySearch) after hitting a JRI-Poland/LitvakSIG index entry — check parents\' ages, house number, witnesses, and delayed registrations.',
+            '3. Separate Ashkenazi (D-M Soundex, Shem HaKodesh/Kinnui, deceased-grandparent naming) from Sephardic/Mizrahi (living-grandparent naming, AIU, CDEC, Ottoman/Maghreb archives) and Soviet "Tat"/"Iranian" traps.',
+            '4. Corroborate Hebrew gravestone inscriptions (father\'s patronymic!) against civil/community registers.',
+        ],
+        'optional_paid_or_society_last_resort': 'Core Holocaust, Routes to Roots, Yad Vashem, Arolsen, JRI-Poland Legacy, LitvakSIG, and Polish state scans are 100% FREE; modest donations to volunteer SIGs or archive copy orders apply only for unfilmed regional holdings.',
+    },
+    'asia-africa-mena': {
+        'label': 'Asia, Pacific Islands, Middle East, North Africa & Sub-Saharan Africa',
+        'step_1_free_live_cli_tools': [
+            'japanese_korean_cli.py japan-search (LIVE 30M+ items!) + nara-wra-internment + convert-jp-kr-era',
+            'chinese_huaqiao_cli.py nara-chinese-exclusion (LIVE 9,700+ RG 85 files!) + dialect-romanize + chinese-era-convert',
+            'indian_archives_cli.py fibis (LIVE 2M+ British India!) + suriname (LIVE 34k+ Hindostani!) + south_asian_subgroups_cli.py',
+            'se_asian_cli.py delpher-indies (LIVE Dutch East Indies press + :ocr!) + nara-se-asia',
+            'arab_mena_cli.py + caucasus_armenian_cli.py + turkic_iranian_ca_cli.py + sub_saharan_african_cli.py + pacific_islander_cli.py',
+        ],
+        'step_2_free_official_and_volunteer_original_archives': [
+            'FamilySearch.org (100% FREE): Digitized Chinese Jiapu/Zupu clan books, Taiwanese 1905-1945 Hukou, Philippines Spanish parishes, South Africa DRC parishes & MOOC Estates, Ottoman Nüfus (Palestine 4496121), Indian Panda Bahi microfilms, Pacific mission books!',
+            'French ANOM (anom.archivesnationales.culture.gouv.fr — 100% FREE!): Algeria, Indochina, West/Equatorial Africa (AOF/AEF), French Polynesia & Antilles colonial registers.',
+            'NLA Fiji Girmitiya Emigration Passes (60,965 travelers), South Africa eGGSA & NAAIRS, Hawaiʻi Papakilo & Ulukau Nupepa, Houshamadyan (Armenian), Official UK Gazettes (colonial notices) — ALL 100% FREE!',
+            'Official Free Mediated Reunification Bureaus: South Korea NCRC (unified adoption hub since July 2025), ICRC Restoring Family Links, UNHCR, Link-Up Australia.',
+        ],
+        'step_3_free_public_library_and_affiliate_tricks': [
+            'FREE FamilySearch Centers & Affiliate Libraries: Critical $0 route for restricted Chinese Jiapu, Indian Panda Bahi, Filipino Spanish parish, and African/Pacific microfilms!',
+            'FREE National/University Libraries (Shanghai Library Jiapu, National Library of Thailand cremation volumes, NDL Japan, SOAS/mission archives, MARC Guam) provide free on-site or digitized access.',
+        ],
+        'step_4_original_act_verification_checklist': [
+            '1. Respect regional naming & calendar rules FIRST (Chinese dialect/clan-village, Korean Bon-gwan, Japanese Honseki/Muko-yoshi, Thai 1913 Surname Act, Filipino 1849 Clavería Decree, Ethiopian 7-gen patronymic, Arabic Nasab, Hijri/Shamsi/Rumi/Buddhist/Imperial calendars!).',
+            '2. Bridge colonial/diaspora records (NARA Exclusion/WRA, UK Gazettes, ANOM, KB Delpher, Fiji/Suriname passes) back to exact ancestral village/district/parish before querying local archives.',
+            '3. Separate elder oral testimony into firsthand vs. heard-told vs. guess buckets; respect Indigenous/Pacific/Tribal sovereignty and living-person consent firewalls.',
+            '4. Cross-check compiled clan books (Jiapu, Jokbo, oral pedigrees) against independent civil, gravestone, census, or immigration records.',
+        ],
+        'optional_paid_or_society_last_resort': 'Almost all foundational digitized diaspora, colonial, and FamilySearch collections are 100% FREE; local civil registry copy fees apply only when direct descendants request closed modern household registers (e.g., Japanese Koseki, Korean Jejeok, Thai Tabien Baan).',
+    },
+}
+
+
+def cmd_free_research_handoff(args: argparse.Namespace) -> dict[str, Any]:
+    """Global Zero-Cost / Free-First research router & Original-Act verification checklist across 15 regions."""
+    reg = (args.region or 'all').strip().lower()
+    if reg != 'all' and reg not in GLOBAL_FREE_HANDOFF_REGIONS:
+        raise ValueError(f'Unknown --region {args.region!r}')
+
+    selected = GLOBAL_FREE_HANDOFF_REGIONS if reg == 'all' else {reg: GLOBAL_FREE_HANDOFF_REGIONS[reg]}
+    ymin, ymax = args.year_min, args.year_max
+    span = f'{ymin}-{ymax}' if (ymin and ymax) else (f'{ymin}+' if ymin else (f'<={ymax}' if ymax else 'any'))
+
+    return {
+        'tool': 'free-research-handoff',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'philosophy': 'FREE-FIRST, OPEN-SOURCE, ZERO-PAYWALL-REQUIRED — exhaust $0 open APIs, $0 official/volunteer original-act portals, $0 public library cards, and $0 FamilySearch Affiliate Libraries before EVER considering a paid subscription!',
+        'target': {
+            'region': reg,
+            'ancestor': (args.ancestor or '').strip() or None,
+            'place': (args.place or '').strip() or None,
+            'year_window': span,
+        },
+        'regions_covered_count': len(GLOBAL_FREE_HANDOFF_REGIONS),
+        'returned_regions_count': len(selected),
+        'regions': selected,
+        'free_open_source_software_stack': [
+            {'tool': 'Genealogy Agent Skills (Apache-2.0)', 'url': 'https://github.com/ItIsCuthNotCup/genealogy-agent-skills', 'cost': '$0', 'use': '62 GPS skills & 61 zero-dependency Python 3.10+ CLIs for live open archives, forensic math, HTR manifests & GEDCOM auditing.'},
+            {'tool': 'Gramps (GPL-2.0)', 'url': 'https://gramps-project.org/', 'cost': '$0', 'use': 'Full offline open-source desktop & web genealogy manager with rigorous GPS source/citation/event/place modeling.'},
+            {'tool': 'Webtrees (GPL-3.0)', 'url': 'https://www.webtrees.net/', 'cost': '$0', 'use': 'Open-source self-hosted collaborative GEDCOM web application with strict living-privacy controls.'},
+            {'tool': 'Kraken + eScriptorium & Stanford CHURRO / Qwen-VL', 'url': 'https://kraken.re/ | https://github.com/stanford-oval/Churro', 'cost': '$0 local', 'use': 'Open-source / open-weight historical handwriting recognition (HTR) for parish registers, Kurrentschrift, RTL & cursive scans.'},
+            {'tool': 'Splink (MIT)', 'url': 'https://github.com/moj-analytical-services/splink', 'cost': '$0', 'use': 'Open-source Fellegi-Sunter probabilistic record linkage across large census and vital datasets.'},
+            {'tool': 'Reclaim The Records & FreeUKGEN (Public Domain / Open Data)', 'url': 'https://www.reclaimtherecords.org/ | https://www.freeukgenealogy.org.uk/', 'cost': '$0', 'use': 'Open FOIA & volunteer efforts liberating millions of official vital/parish/census records into the free public domain.'},
+        ],
+        'universal_zero_cost_rules': [
+            '1. NEVER pay for a commercial subscription until you have exhausted (a) free live CLIs, (b) free government/volunteer original-act archives, (c) your FREE local public library card (unlocking Ancestry/Fold3/NewsBank/Findmypast/PRDH!), and (d) your nearest FREE FamilySearch Affiliate Library/Center.',
+            '2. NEVER cite secondary collaborative trees (NosOrigines, WikiTree, Ancestry Member Trees, MyHeritage Smart Matches, FamilySearch Tree, Geneanet) as proof — use them ONLY to harvest exact primary-archive pointers, then inspect the ORIGINAL ACT!',
+            '3. Cross-check EVERY genealogical link across at least TWO independent primary sources before grading GPS Tier A/B.',
+            '4. Never bypass CAPTCHAs, WAFs, or login walls — hand off browser-only free official portals transparently to the human researcher.',
+        ],
+    }
+
+
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
@@ -2140,6 +3032,10 @@ def main() -> None:
             data = cmd_gedcom_bottlenecks(args)
         elif args.command == 'verify-gedcom-privacy':
             data = cmd_verify_gedcom_privacy(args)
+        elif args.command == 'gedcom-diff-review':
+            data = cmd_gedcom_diff_review(args)
+        elif args.command == 'free-research-handoff':
+            data = cmd_free_research_handoff(args)
         else:
             sys.exit(1)
         exit_code = int(data.pop('_exit_code', 0)) if isinstance(data, dict) else 0

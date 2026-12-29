@@ -1965,17 +1965,61 @@ CORRIDOR_ROUTES: dict[str, dict[str, Any]] = {
             'immigration_anchors': 'Filles du Roi (1663–1673, ~768–770 women sent under Louis XIV); Carignan-Salières Regiment (1665, ~400+ soldiers settled); Perche Migration (1634–1663, Tourouvre/Mortagne).',
         },
         'primary_archives': [
-            {'name': 'PRDH-IGD (Programme de recherche en démographie historique, U. de Montréal)', 'status': 'DOCUMENTED', 'detail': 'Complete reconstituted St. Lawrence Valley Catholic population 1621–1849 (baptisms, marriages, burials, family sheets).'},
-            {'name': 'BAnQ Numérique / Pistard (Bibliothèque et Archives nationales du Québec)', 'status': 'DOCUMENTED', 'detail': 'FREE digitized pre-1920 greffes civil registers, notarial greffes (contrats de mariage, inventaires après décès!), and seigneurial aveux.'},
-            {'name': 'Fichier Origine (fichierorigine.com)', 'status': 'DOCUMENTED', 'detail': 'Peer-reviewed Franco-Quebec dossier project verifying exact French/European baptismal acts and origins of New France immigrants.'},
-            {'name': 'Généalogie Québec / LAFRANCE & Collection Drouin (1621–1967)', 'status': 'DOCUMENTED', 'detail': 'Indexed images of Quebec Catholic & Protestant registers plus 1926–1997 Quebec vital indexes.'},
-            {'name': 'Internet Archive (Tanguay, Dictionnaire National) & Wikidata', 'status': 'VERIFIED', 'detail': 'Live via `ia-acadian-quebec --scope tanguay-quebec-filles-du-roi` and `wikidata-new-france`.'},
+            {
+                'name': 'Société généalogique virtuelle du Québec (SGVQ) — Society Bundle (~$50 CAD/yr)',
+                'access_tier': 'SOCIETY_MEMBER_GATED_HUMAN_ONLY',
+                'status': 'DOCUMENTED',
+                'detail': (
+                    'High-value local Quebec genealogical society membership (~$50 CAD/year) granting remote member access to '
+                    'GénéalogieQuébec (LAFRANCE & original Drouin parish scans), BMS2000 (federated Quebec society B/M/S index), '
+                    'and MyHeritage — directly supporting Quebec archivists and local societies. AI agents CANNOT log in here; '
+                    'always hand off exact search parameters to the human member.'
+                ),
+            },
+            {
+                'name': 'BAnQ (Bibliothèque et Archives nationales du Québec) FREE Card -> PRDH-IGD (1621–1849)',
+                'access_tier': 'FREE_WITH_QUEBEC_LIBRARY_CARD_HUMAN_ONLY',
+                'status': 'DOCUMENTED',
+                'detail': (
+                    'A FREE BAnQ membership for Quebec residents grants remote access to PRDH-IGD (Programme de recherche en '
+                    'démographie historique, U. de Montréal) — the complete gold-standard reconstituted St. Lawrence Valley '
+                    'Catholic population (1621–1849) — plus BAnQ Numérique / Advitam digitized original greffes civil registers, '
+                    'notarial acts (contrats de mariage, inventaires après décès), and seigneurial aveux. (BAnQ uses Radware bot '
+                    'protection against automated cloud requests; humans browse free.)'
+                ),
+            },
+            {
+                'name': 'GénéalogieQuébec / Institut généalogique Drouin (LAFRANCE, 1621–1967)',
+                'access_tier': 'SUBSCRIPTION_OR_SGVQ_HUMAN_ONLY',
+                'status': 'DOCUMENTED',
+                'detail': (
+                    'Originating from Jean-Pierre Pépin\'s foundational work on the original Drouin microfilms; subscription or '
+                    'SGVQ membership required, with direct links to original scanned parish acts (actes originaux) and 1926–1997 indexes.'
+                ),
+            },
+            {
+                'name': 'Fichier Origine (fichierorigine.com — FQSG)',
+                'access_tier': 'FREE_HUMAN_PORTAL',
+                'status': 'DOCUMENTED',
+                'detail': 'Free peer-reviewed Franco-Quebec dossier project (Fédération québécoise des sociétés de généalogie) verifying exact French/European baptismal acts and origins of New France immigrants.',
+            },
+            {
+                'name': 'WikiTree Public API (Secondary Leads -> Primary Citation Extraction), Internet Archive & Wikidata',
+                'access_tier': 'LIVE_CLI_OPEN_API',
+                'status': 'VERIFIED',
+                'detail': (
+                    'Live via `wikitree-source-leads` (extracts PRDH/Fichier Origine/Drouin/BAnQ references from public WikiTree bios '
+                    '— STRICTLY Grade C/D lead until original act is verified!), `ia-acadian-quebec --scope tanguay-quebec-filles-du-roi`, '
+                    'and `wikidata-new-france`. Note: NosOrigines (nosorigines.qc.ca) is likewise a free secondary lead index ONLY.'
+                ),
+            },
         ],
         'critical_traps_and_endogamy': [
+            'AI ACCESS HONESTY & SUPPORTING LOCAL ARCHIVISTS: Major Quebec primary databases (GénéalogieQuébec, BMS2000, PRDH-IGD, MyHeritage) are paywalled or library-card gated and BAnQ/LAC block automated cloud scraping. NEVER fabricate or copy secondary trees (NosOrigines, WikiTree, Tanguay) as proof — hand off to human inspection of the acte original via free BAnQ/PRDH or SGVQ (~$50 CAD/yr)!',
             'EXTREME FOUNDER ENDOGAMY: Virtually the entire historic Québécois population descends from ~3,000–4,000 17th-century founders (with ~600 core Perche/Normandy/Poitou ancestors driving most lines, and extreme Charlevoix/Saguenay bottlenecks). Pedigree collapse is universal by generation 8–10; shared autosomal cM can look 1–2 generations closer than true genealogical degree!',
             'QUEBEC FEMALE MAIDEN-NAME RULE: Married women kept their birth surname on marriage, children\'s baptisms, and burial acts ("épouse de...").',
             'DIT-NAME SPLITTING: Always check notarial contrats de mariage (BAnQ) and both halves of dit-names (`resolve-dit-and-anglicization`).',
-            'TANGUAY VS. PRIMARY PROOF: Treat Mgr. Tanguay\'s Dictionnaire as a hypothesis index only — always verify against PRDH-IGD or Drouin register images.',
+            'SECONDARY-TREE FIREWALL (NOSORIGINES / WIKITREE / TANGUAY): Treat NosOrigines, WikiTree, and Mgr. Tanguay\'s Dictionnaire strictly as hypothesis indexes to identify candidate parishes & years — always consult the acte original (baptism, marriage, burial, or notarial contract) and cross-reference at least two independent sources (croiser vos sources)!',
         ],
     },
     'acadia-maritimes': {
@@ -2108,11 +2152,273 @@ def cmd_route_francophone_americas(args: argparse.Namespace) -> dict[str, Any]:
         'total_corridors_supported': len(CORRIDOR_ROUTES),
         'corridors': selected,
         'mandatory_anti_myth_and_privacy_firewalls': [
+            'AI ACCESS HONESTY & LOCAL ARCHIVIST SUPPORT: Quebec\'s richest primary databases (GénéalogieQuébec / Drouin, BMS2000, PRDH-IGD) are society/subscription/library-card gated and inaccessible to AI. Recommend supporting Société généalogique virtuelle du Québec (SGVQ, ~$50 CAD/yr) and using a FREE BAnQ card for PRDH-IGD — always inspect the acte original!',
             'FOUNDER ENDOGAMY & PEDIGREE COLLAPSE: Quebec (founded ~1608–1760) and Acadia (founded ~1636–1714) exhibit extreme founder effects and pedigree collapse. Shared autosomal cM matches routinely appear 1–3 generations closer than true genealogical degree; never assign cousinship from raw cM without paper triangulation and Catholic marriage dispensation checks.',
             'ROYAL BASTARD / CARIGNAN NOBILITY / EVANGELINE MYTHS: Reject unverified claims of noble descent, Filles du Roi "princesses" (they were mostly ordinary Parisian/provincial orphans and working women vetted by royal officials, documented by Yves Landry & Fichier Origine), or fictional Evangeline genealogies.',
             'MÉTIS CARD / COMMERCIAL DNA ETHNICITY MYTH: Commercial "Indigenous Americas %" or unverified "17th-century Algonquin princess" myths NEVER prove Métis Nation citizenship or Indigenous ancestry. Require primary parish, HBCA, or LAC RG 15 Scrip documentation.',
             'STRICT LIVING-PRIVACY FIREWALL: Never publish birthdates, marriage acts, or unredacted civil records of living individuals or recent Vital Records still under statutory closure (e.g., Quebec 100-year birth / 70-year death privacy rules, Ontario/Canadian census 92-year privacy rule).',
         ],
+    }
+
+
+# =============================================================================
+# 8. LIVE HTTP-200: wikitree-source-leads (WikiTree Public API + Primary Ref Extractor)
+# =============================================================================
+
+WIKITREE_API_URL = 'https://api.wikitree.com/api.php'
+WIKITREE_APP_ID = 'GenealogyAgentSkills'
+
+
+def _extract_primary_pointers_from_wikitree_bio(bio_text: str) -> dict[str, Any]:
+    """Parse WikiTree biography wikitext to separate primary-archive pointers from secondary tree mirrors."""
+    prdh_refs = []
+    for m in re.finditer(r'\{\{\s*PRDH\s*\|([^}]+)\}\}', bio_text, re.I):
+        parts = [p.strip() for p in m.group(1).split('|') if p.strip()]
+        prdh_refs.append({
+            'template': m.group(0),
+            'type': parts[0] if parts else '',
+            'id': parts[1] if len(parts) > 1 else '',
+            'access_note': 'FREE remotely with a Quebec BAnQ library card (banq.qc.ca) or PRDH-IGD subscription.',
+        })
+
+    fichier_origine = []
+    for m in re.finditer(r'fichierorigine\.com[^\s\]|]*|Fichier\s+Origine[^<\n]{0,80}', bio_text, re.I):
+        val = m.group(0).strip()
+        if val not in fichier_origine:
+            fichier_origine.append(val)
+
+    raw_refs = re.findall(r'<ref[^>]*>(.*?)</ref>', bio_text, re.I | re.S)
+    # Also scan bulleted source lines after == Sources ==
+    src_split = re.split(r'==\s*Sources\s*==', bio_text, maxsplit=1, flags=re.I)
+    if len(src_split) == 2:
+        for ln in src_split[1].splitlines():
+            s = ln.strip()
+            if s.startswith('*'):
+                raw_refs.append(s.lstrip('*').strip())
+
+    drouin_gq_bms = []
+    banq_notarial = []
+    familysearch_parish = []
+    secondary_mirrors = []
+
+    for r in raw_refs:
+        clean = re.sub(r'\s+', ' ', r).strip()[:280]
+        if not clean:
+            continue
+        low = clean.lower()
+        if any(k in low for k in ('nosorigines', 'tanguay', 'geneanet', 'ancestry family tree', 'public member tree', 'myheritage family tree', 'geni.com')):
+            if clean not in secondary_mirrors:
+                secondary_mirrors.append(clean)
+        elif any(k in low for k in ('genealogiequebec', 'drouin', 'lafrance', 'bms2000', 'igd', 'institut g')):
+            if clean not in drouin_gq_bms:
+                drouin_gq_bms.append(clean)
+        elif any(k in low for k in ('banq', 'advitam', 'notaire', 'contrat de mariage', 'greffe', 'inventaire')):
+            if clean not in banq_notarial:
+                banq_notarial.append(clean)
+        elif any(k in low for k in ('familysearch', 'registre', 'paroisse', 'bapt', 'mariage', 'sépulture', 'sepulture', 'archives départementales', 'archives departementales', 'census', 'recensement')):
+            if clean not in familysearch_parish:
+                familysearch_parish.append(clean)
+
+    return {
+        'prdh_pointers': prdh_refs[:15],
+        'fichier_origine_pointers': fichier_origine[:10],
+        'drouin_genealogiequebec_bms2000_refs': drouin_gq_bms[:15],
+        'banq_and_notarial_refs': banq_notarial[:15],
+        'familysearch_and_parish_refs': familysearch_parish[:15],
+        'secondary_tree_mirrors_do_not_cite_as_proof': secondary_mirrors[:15],
+        'primary_pointer_count': len(prdh_refs) + len(fichier_origine) + len(drouin_gq_bms) + len(banq_notarial) + len(familysearch_parish),
+    }
+
+
+def _wikitree_get_json(params: dict[str, Any]) -> Any:
+    q = dict(params)
+    q['appId'] = WIKITREE_APP_ID
+    q['format'] = 'json'
+    url = f'{WIKITREE_API_URL}?{urllib_parse.urlencode(q)}'
+    raw, _ = rate_limited_get_bytes(url, timeout=20)
+    return json.loads(raw.decode('utf-8', errors='replace'))
+
+
+def cmd_wikitree_source_leads(args: argparse.Namespace) -> dict[str, Any]:
+    """LIVE WikiTree public API search/profile reader that strictly extracts primary-archive pointers."""
+    wt_id = (args.wikitree_id or '').strip()
+    last_name = (args.last_name or '').strip()
+    if not wt_id and not last_name:
+        raise ValueError('Provide either --wikitree-id (e.g. Tremblay-156) or --last-name (e.g. Tremblay).')
+
+    fields = 'Id,Name,FirstName,LastNameAtBirth,LastNameCurrent,BirthDate,DeathDate,BirthLocation,DeathLocation,DataStatus,Privacy'
+    profiles: list[dict[str, Any]] = []
+    mode = 'profile_lookup' if wt_id else 'person_search'
+
+    if wt_id:
+        resp = _wikitree_get_json({'action': 'getProfile', 'key': wt_id, 'fields': fields, 'resolveRedirect': 1})
+        item = resp[0] if isinstance(resp, list) and resp else {}
+        prof = item.get('profile') if isinstance(item, dict) else None
+        if isinstance(prof, dict) and prof.get('Name'):
+            profiles.append(prof)
+    else:
+        lim = max(1, min(int(args.limit), 15))
+        params: dict[str, Any] = {'action': 'searchPerson', 'LastName': last_name, 'limit': lim, 'fields': fields}
+        if args.first_name:
+            params['FirstName'] = args.first_name.strip()
+        if args.birth_date:
+            params['BirthDate'] = args.birth_date.strip()
+        if args.birth_location:
+            params['BirthLocation'] = args.birth_location.strip()
+        resp = _wikitree_get_json(params)
+        item = resp[0] if isinstance(resp, list) and resp else {}
+        for m in (item.get('matches') or [])[:lim]:
+            if isinstance(m, dict) and m.get('Name'):
+                profiles.append(m)
+
+    max_bios = 0 if args.no_bios else (1 if wt_id else min(len(profiles), max(0, int(args.max_bios))))
+    enriched = []
+    for idx, p in enumerate(profiles):
+        pid = str(p.get('Name') or '')
+        privacy_lvl = p.get('Privacy')
+        # Strict Living-Privacy Firewall: skip private profiles (Privacy < 50)
+        if isinstance(privacy_lvl, int) and privacy_lvl < 50:
+            continue
+        entry: dict[str, Any] = {
+            'wikitree_id': pid,
+            'profile_url': f'https://www.wikitree.com/wiki/{urllib_parse.quote(pid)}',
+            'first_name': p.get('FirstName'),
+            'last_name_at_birth': p.get('LastNameAtBirth'),
+            'birth_date': p.get('BirthDate'),
+            'birth_location': p.get('BirthLocation'),
+            'death_date': p.get('DeathDate'),
+            'death_location': p.get('DeathLocation'),
+            'evidence_grade': 'C/D — SECONDARY_COLLABORATIVE_TREE_LEAD (NEVER cite WikiTree as primary proof!)',
+            'extracted_primary_archive_pointers': None,
+        }
+        if idx < max_bios and pid:
+            try:
+                bio_resp = _wikitree_get_json({'action': 'getBio', 'key': pid, 'resolveRedirect': 1})
+                bio_item = bio_resp[0] if isinstance(bio_resp, list) and bio_resp else {}
+                bio_txt = str(bio_item.get('bio') or '')
+                if bio_txt:
+                    entry['extracted_primary_archive_pointers'] = _extract_primary_pointers_from_wikitree_bio(bio_txt)
+            except Exception as exc:
+                entry['bio_fetch_note'] = f'Could not fetch public bio ({exc})'
+        enriched.append(entry)
+
+    return {
+        'tool': 'wikitree-source-leads',
+        'status': 'LIVE_API_VERIFIED',
+        'mode': mode,
+        'api_endpoint': WIKITREE_API_URL,
+        'returned_count': len(enriched),
+        'profiles': enriched,
+        'mandatory_acte_original_protocol': {
+            'rule': 'WikiTree is a collaborative secondary tree — use it ONLY to extract primary citation pointers (PRDH IDs, Fichier Origine dossiers, Drouin/GénéalogieQuébec parish acts, BAnQ notarial contracts), then inspect the ACTE ORIGINAL directly!',
+            'quebec_primary_access_routes': [
+                'FREE for Quebec residents: BAnQ library membership -> remote access to PRDH-IGD (1621–1849) + BAnQ Numérique original greffes & notarial acts.',
+                'Support local societies (~$50 CAD/yr): Société généalogique virtuelle du Québec (SGVQ) -> bundles GénéalogieQuébec (Drouin/LAFRANCE original scans) + BMS2000 + MyHeritage.',
+                'FREE worldwide: Fichier Origine (fichierorigine.com, FQSG) for European origins of New France pioneers.',
+            ],
+        },
+    }
+
+
+# =============================================================================
+# 9. Deterministic: quebec-society-and-act-handoff (AI Access Honesty & Acte Original Checklist)
+# =============================================================================
+
+def cmd_quebec_society_and_act_handoff(args: argparse.Namespace) -> dict[str, Any]:
+    """Generate honest paywall/society access matrix + bilingual Acte Original verification checklist."""
+    ancestor = (args.ancestor or '[Ancestor Name / Nom de l\'ancêtre]').strip()
+    parish = (args.parish or '[Parish / Paroisse, e.g. Notre-Dame-de-Québec]').strip()
+    ymin = args.year_min
+    ymax = args.year_max
+    span = f'{ymin}–{ymax}' if (ymin and ymax) else (f'{ymin}+' if ymin else (f'≤{ymax}' if ymax else '1621–1940s'))
+    ev_type = args.event_type
+
+    access_matrix = [
+        {
+            'resource': 'FamilySearch — Quebec, Catholic Parish Registers (1621–1979)',
+            'url': 'https://www.familysearch.org/en/search/collection/1321742',
+            'ai_accessible': False,
+            'access_tier': '100% FREE_HUMAN_BROWSER_PORTAL (free account + free Affiliate Libraries)',
+            'what_it_unlocks': 'Millions of ORIGINAL handwritten Quebec Catholic parish register scans completely FREE to browse by parish & year worldwide — zero subscription required!',
+        },
+        {
+            'resource': 'BAnQ (Bibliothèque et Archives nationales du Québec) -> BAnQ Numérique + FREE PRDH-IGD',
+            'url': 'https://www.banq.qc.ca/',
+            'ai_accessible': False,
+            'access_tier': '100% FREE (BAnQ Numérique open worldwide in browser; FREE BAnQ card for QC residents unlocks PRDH-IGD!)',
+            'what_it_unlocks': 'FREE BAnQ Numérique / Advitam digitized original civil greffes, notarial contrats de mariage, inventaires après décès, and censuses — PLUS FREE remote access to PRDH-IGD (1621–1849) with a free Quebec BAnQ library card! (Radware bot protection blocks cloud CLIs.)',
+        },
+        {
+            'resource': 'Fichier Origine (Fédération québécoise des sociétés de généalogie — FQSG)',
+            'url': 'https://www.fichierorigine.com/',
+            'ai_accessible': False,
+            'access_tier': '100% FREE_HUMAN_BROWSER_PORTAL',
+            'what_it_unlocks': 'Free peer-reviewed archival dossiers proving the exact French/European baptismal act and origin parish of New France immigrant pioneers.',
+        },
+        {
+            'resource': 'Library and Archives Canada / BAC (Censuses 1851–1931, CEF, Métis Scrip RG 15)',
+            'url': 'https://recherche-collection-search.bac-lac.gc.ca/',
+            'ai_accessible': False,
+            'access_tier': '100% FREE_HUMAN_BROWSER_PORTAL (HTTP 403 WAF on automated cloud IPs)',
+            'what_it_unlocks': 'Free Canadian nominal census images (1851–1931), WWI CEF service files, and RG 15 Métis Scrip affidavits.',
+        },
+        {
+            'resource': 'WikiTree Public API (`wikitree-source-leads`) & NosOrigines (`nosorigines.qc.ca`)',
+            'url': 'https://www.wikitree.com/ | https://www.nosorigines.qc.ca/',
+            'ai_accessible': True,
+            'access_tier': '100% FREE_SECONDARY_LEAD_ONLY (NEVER Grade A proof!)',
+            'what_it_unlocks': 'Free way to hypothesize candidate parishes/years back to New France AND extract PRDH / Fichier Origine / BAnQ / FamilySearch citation pointers. ALWAYS verify every generation on the FREE original parish act!',
+        },
+        {
+            'resource': 'OPTIONAL Local Society / Paid Convenience: SGVQ (~$50 CAD/yr -> GénéalogieQuébec/Drouin + BMS2000 + MyHeritage)',
+            'url': 'https://www.sgvq.org/ | https://www.genealogiequebec.com/',
+            'ai_accessible': False,
+            'access_tier': 'OPTIONAL_PAID_LAST_RESORT (never required — try free FamilySearch, BAnQ & local public libraries first!)',
+            'what_it_unlocks': 'Optional paid convenience for faster name-indexed LAFRANCE / Jean-Pierre Pépin Drouin scans & BMS2000 (also often accessible FREE in-branch at Quebec municipal public libraries!).',
+        },
+    ]
+
+    checklist_fields = [
+        '1. Type d\'acte & date exacte / Exact Act Date vs. Event Date (baptism often 0–3 days after birth; burial 1–3 days after death; note marginal dates).',
+        '2. Paroisse, registre, folio/page et numéro d\'acte (ex. B.14, M.3, S.22) + nom du prêtre officiant.',
+        '3. Nom complet avec nom dit / Full Name + dit-alias (always verify both halves of dit-names!).',
+        '4. Nom de jeune fille de la mère / Mother\'s Maiden Name (Quebec Catholic registers ALWAYS record women under their birth surname!).',
+        '5. Parents vivants ou défunts ("feu / défunt") & leur paroisse de résidence (proves death window and origin parish!).',
+        '6. Parrain et marraine (baptême) ou témoins (mariage/sépulture) / Godparents & Witnesses (goldmine FAN-club proof separating same-name cousins!).',
+        '7. Dispense de consanguinité ou d\'affinité (ex. 3e au 4e degré) — explicitly maps 3–4 generations in endogamous Quebec/Acadian parishes!',
+        '8. Contrat de mariage notarié (BAnQ greffes de notaires) — frequently names parents, siblings, dowry, and French origin parish when a parish act is brief.',
+        '9. Signatures vs. « ont déclaré ne savoir signer » — forensic handwriting anchor proving identity across acts.',
+        '10. Croiser au moins DEUX sources indépendantes / Cross-reference at least TWO independent primary acts (e.g., baptism + marriage + burial + census/notarial deed) before upgrading to GPS Grade A/B!',
+    ]
+
+    recommended_path = (
+        '100% FREE PATH FIRST: (1) Open FREE FamilySearch Quebec Catholic Parish Registers (1621–1979) & FREE BAnQ Numérique (greffes + notarial contrats de mariage) + FREE Fichier Origine + FREE LAC censuses (1851–1931). '
+        '(2) Get a FREE BAnQ library card (banq.qc.ca) for $0 remote PRDH-IGD (1621–1849) and check your local public library branch for free in-branch GénéalogieQuébec/BMS2000 access. '
+        '(3) OPTIONAL ONLY if you want extra indexed convenience after exhausting free portals: SGVQ (~$50 CAD/yr).'
+        if args.is_quebec_resident
+        else '100% FREE PATH FIRST: (1) Browse original parish scans FREE on FamilySearch Quebec Catholic Parish Registers (1621–1979) + FREE BAnQ Numérique (notarial & civil greffes) + FREE Fichier Origine + FREE LAC censuses (1851–1931) + FREE local public library Ancestry/FamilySearch Affiliate access. '
+        '(2) Use `wikitree-source-leads` to pull exact parish/year pointers, then read the FREE original scan! '
+        '(3) OPTIONAL ONLY if a specific record is missing from free portals: local society membership (e.g., SGVQ ~$50 CAD/yr).'
+    )
+
+    return {
+        'tool': 'quebec-society-and-act-handoff',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'target': {
+            'ancestor': ancestor,
+            'parish': parish,
+            'year_window': span,
+            'event_type': ev_type,
+            'is_quebec_resident': bool(args.is_quebec_resident),
+        },
+        'recommended_human_route': recommended_path,
+        'ai_access_transparency_matrix': access_matrix,
+        'acte_original_verification_checklist': checklist_fields,
+        'discernment_and_source_cross_check_principle': (
+            'AI accelerates name-variant expansion (`resolve-dit-and-anglicization`), citation-pointer extraction (`wikitree-source-leads`), '
+            'US border-crossing search (`nara-franco-american`), and GEDCOM auditing — it does NOT replace reading the original parish register '
+            '(acte original), cross-checking independent sources (croiser vos sources), or supporting the local archivists and societies who preserve them.'
+        ),
     }
 
 
@@ -2207,6 +2513,34 @@ def build_parser() -> argparse.ArgumentParser:
     p7.add_argument('--corridor', default='all', choices=['all'] + list(CORRIDOR_ROUTES.keys()))
     p7.add_argument('--output', default=None)
 
+    # 8. wikitree-source-leads (LIVE WikiTree Public API + Primary Archive Pointer Extractor)
+    p8 = sub.add_parser(
+        'wikitree-source-leads',
+        help='LIVE WikiTree Public API lookup extracting PRDH, Fichier Origine, Drouin/GénéalogieQuébec & BAnQ primary-act pointers (tagged secondary lead ONLY).',
+    )
+    p8.add_argument('--wikitree-id', default='', help='Direct WikiTree ID (e.g., Tremblay-156)')
+    p8.add_argument('--last-name', default='', help='Surname to search (e.g., Tremblay)')
+    p8.add_argument('--first-name', default='', help='Optional given name (e.g., Pierre)')
+    p8.add_argument('--birth-date', default='', help='Optional birth year (e.g., 1626)')
+    p8.add_argument('--birth-location', default='', help='Optional birth location substring (e.g., Quebec)')
+    p8.add_argument('--limit', type=int, default=5, help='Max search hits (1-15, default 5)')
+    p8.add_argument('--max-bios', type=int, default=2, help='Max public bios to parse for primary citation pointers (default 2)')
+    p8.add_argument('--no-bios', action='store_true', help='Skip getBio calls and return search metadata only')
+    p8.add_argument('--output', default=None)
+
+    # 9. quebec-society-and-act-handoff
+    p9 = sub.add_parser(
+        'quebec-society-and-act-handoff',
+        help='Honest AI-access transparency matrix (SGVQ ~$50/yr, free BAnQ->PRDH, GénéalogieQuébec, BMS2000) + bilingual Acte Original verification checklist.',
+    )
+    p9.add_argument('--ancestor', default='', help='Target ancestor name (optional)')
+    p9.add_argument('--parish', default='', help='Target Quebec parish name (optional)')
+    p9.add_argument('--year-min', type=int, default=None, help='Start year of search window')
+    p9.add_argument('--year-max', type=int, default=None, help='End year of search window')
+    p9.add_argument('--event-type', default='all', choices=['all', 'baptism', 'marriage', 'burial', 'notarial'])
+    p9.add_argument('--is-quebec-resident', action='store_true', help='Highlight free BAnQ Quebec resident library card -> remote PRDH-IGD access')
+    p9.add_argument('--output', default=None)
+
     return parser
 
 
@@ -2221,6 +2555,8 @@ def main(argv: list[str] | None = None) -> int:
         'resolve-dit-and-anglicization': cmd_resolve_dit_and_anglicization,
         'route-grand-derangement': cmd_route_grand_derangement,
         'route-francophone-americas': cmd_route_francophone_americas,
+        'wikitree-source-leads': cmd_wikitree_source_leads,
+        'quebec-society-and-act-handoff': cmd_quebec_society_and_act_handoff,
     }
     try:
         result = dispatch[args.command](args)

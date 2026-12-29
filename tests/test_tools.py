@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import archives, catalog, family, gedcom, lookup, moving, page, readings  # noqa: E402
+import archives, catalog, family, gedcom, lookup, moving, page, readings, vendor  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -994,6 +994,14 @@ class Repo(unittest.TestCase):
 
     def test_catalog_matches_the_scripts(self):
         self.assertEqual(json.loads(lookup.CATALOG.read_text(encoding="utf-8")), catalog.build())
+
+    def test_an_update_stops_at_what_nobody_has_read(self):
+        old = {"a.py": b"import urllib.request, subprocess", "LICENSE": b"x", "NOTICE": b"x"}
+        self.assertEqual(vendor.problems(old, {**old, "a.py": b"import subprocess  # she requests a socket"}), [])
+        new = {"a.py": b"import http.cookiejar\nfrom http import client\nimport os\nos.system('curl')", "b.py": b"", "LICENSE": b"y", "NOTICE": b"x"}
+        self.assertEqual(vendor.problems(old, new), ["added there: b.py", "LICENSE changed", "a.py now uses http.client",
+                                                     "a.py now uses os.system"])
+        self.assertEqual(vendor.problems({**old, "b.py": b""}, old), ["gone there: b.py"])
 
     def test_every_offline_script_starts(self):
         for name in ("family.py", "lookup.py", "archives.py", "readings.py", "moving.py"):

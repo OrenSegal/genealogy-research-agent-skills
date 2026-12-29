@@ -20,6 +20,15 @@ Subcommands:
                       automatic UK 1841 age-rounding widening), intersection, & outliers.
   currency-convert    Exact pre-decimal British £/s/d/farthing/guinea/mark arithmetic plus
                       order-of-magnitude historical wage & probate-tier contextualization.
+  feast-day           Exact Gregorian, Orthodox Julian & 1700-1775 German Protestant Easter
+                      + 30+ moveable parish feast dates and marriage-ban windows.
+  htr-catalog         LIVE search of HTR-United (138+ open handwriting ground-truth datasets).
+  batch-htr-manifest  Build deduplicated, magic-byte-verified Batch API JSONL manifests for
+                      historical handwriting transcription with GPS anti-hallucination schemas.
+  blind-htr-prep      Pure-stdlib PNG/JPEG binary metadata stripper (removes PNG text/EXIF
+                      chunks & JPEG APP1-APP13/APP15/COM segments), neutral anonymized copies,
+                      SHA-256 chain-of-custody, zero-hint cross-provider blind review prompt,
+                      and Zero-GenAI non-destructive scan cleanup rules.
 
 100% Python 3.10+ stdlib-only (dependencies = []), UTF-8 JSON output.
 """
@@ -2347,6 +2356,49 @@ def main() -> None:
     p_htr.add_argument('--limit', type=int, default=15, help='Max datasets to return (1-50, default 15)')
     p_htr.add_argument('--output', default=None, help='Optional UTF-8 JSON output file path')
 
+    # 7. batch-htr-manifest (Batched VLM Handwriting Transcription JSONL Generator with GPS Anti-Hallucination Schema)
+    p_bhtr = sub.add_parser(
+        'batch-htr-manifest',
+        help='Build deduplicated, magic-byte-verified Batch API JSONL manifests (Anthropic/OpenAI/Gemini/local VLM) for historical handwriting transcription',
+    )
+    p_bhtr.add_argument('--files', nargs='*', default=[], help='One or more local scanned image/PDF paths (.jpg, .png, .webp, .tif, .pdf)')
+    p_bhtr.add_argument('--dir', default='', help='Optional directory to recursively scan for archival scans')
+    p_bhtr.add_argument('--urls', nargs='*', default=[], help='Optional remote image/PDF URLs (e.g., IIIF certificate/newspaper crop URLs)')
+    p_bhtr.add_argument('--demo', action='store_true', help='Generate a synthetic demo batch manifest showing the exact GPS schema without local files')
+    p_bhtr.add_argument(
+        '--format',
+        default='anthropic-batch',
+        choices=['anthropic-batch', 'openai-batch', 'gemini-batch'],
+        help='Batch JSONL target format (default: anthropic-batch; openai-batch also works with local vLLM/MLX Qwen3-VL servers)',
+    )
+    p_bhtr.add_argument('--model', default='', help='Optional model override (defaults: claude-sonnet-4-5, gpt-4o, gemini-2.5-pro)')
+    p_bhtr.add_argument(
+        '--doc-type',
+        default='auto',
+        choices=['auto', 'vital-cert', 'parish-act', 'census', 'newspaper', 'probate', 'military'],
+        help='Historical record class for tailored diplomatic transcription fields (default: auto)',
+    )
+    p_bhtr.add_argument('--max-inline-mb', type=float, default=5.0, help='Skip local files exceeding this size in MB (default: 5.0)')
+    p_bhtr.add_argument('--include-base64', action='store_true', help='Embed base64 bytes inside --jsonl-out requests for immediate Batch API upload')
+    p_bhtr.add_argument('--jsonl-out', default='', help='Optional output path to write the ready-to-submit Batch JSONL file')
+    p_bhtr.add_argument('--output', default=None, help='Optional UTF-8 JSON summary output file path')
+
+    # 8. blind-htr-prep (Cross-Provider Blind Handwriting Verification + Pure-Stdlib Metadata Stripper)
+    p_bl = sub.add_parser(
+        'blind-htr-prep',
+        help='Strip PNG/JPEG metadata (EXIF/XMP/IPTC/tEXt/COM) & copy to neutral blind filenames for cross-provider unbiased handwriting review',
+    )
+    p_bl.add_argument('--files', nargs='*', default=[], help='One or more local archival scan paths (.png, .jpg, .jpeg)')
+    p_bl.add_argument('--dir', default='', help='Optional directory to scan recursively for .png/.jpg/.jpeg archival scans')
+    p_bl.add_argument('--out-dir', default='', help='Destination folder for neutral anonymized metadata-stripped copies (never overwrites originals)')
+    p_bl.add_argument('--demo', action='store_true', help='Run built-in self-test proving PNG tEXt and JPEG APP1/COM spoilers are stripped cleanly')
+    p_bl.add_argument(
+        '--question',
+        default='Transcribe all handwritten and printed text verbatim, preserving line breaks and marking unreadable letters [illegible].',
+        help='Neutral zero-hint question to attach to the blind cross-provider prompt (MUST NOT include hypothesized surname/date/place!)',
+    )
+    p_bl.add_argument('--output', default=None, help='Optional UTF-8 JSON chain-of-custody report output file path')
+
     args = parser.parse_args()
     try:
         if args.command == 'convert-calendar':
@@ -2361,6 +2413,10 @@ def main() -> None:
             data = cmd_feast_day(args)
         elif args.command == 'htr-catalog':
             data = cmd_htr_catalog(args)
+        elif args.command == 'batch-htr-manifest':
+            data = cmd_batch_htr_manifest(args)
+        elif args.command == 'blind-htr-prep':
+            data = cmd_blind_htr_prep(args)
         else:
             raise ValueError(f'Unknown command {args.command}')
         write_output(data, args.output)
@@ -2559,6 +2615,783 @@ def cmd_htr_catalog(args: argparse.Namespace) -> dict[str, Any]:
             'Kraken + eScriptorium (open-source HTR engine excelling at RTL, diacritics, Kurrent, Syriac, Hebrew & IIIF PAGE/ALTO export): https://kraken.re/',
             'PARESv3 French Historical Parish HTR Dataset (CC-BY-4.0): https://zenodo.org/records/15719530',
         ],
+    }
+
+
+_HTR_DOC_SCHEMAS: dict[str, dict[str, Any]] = {
+    'vital-cert': {
+        'label': 'Civil Vital Certificate (Birth / Marriage / Death)',
+        'required_fields': [
+            'certificate_or_file_number', 'jurisdiction_state_county_town', 'record_type',
+            'subject_full_name', 'event_date_verbatim', 'registration_or_filing_date',
+            'age_or_birthdate', 'birthplace', 'residence_address', 'occupation',
+            'marital_status_and_spouse', 'father_name_and_birthplace',
+            'mother_maiden_name_and_birthplace', 'informant_name_and_address',
+            'cause_of_death_and_physician_or_officiant', 'burial_cemetery_and_date',
+            'marginal_amendments_or_stamps',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Death certificates contain PRIMARY information for death date/place/cause (physician/registrar) '
+            'and SECONDARY information for birth date/place and parents names (informant memory — always corroborate!).'
+        ),
+    },
+    'parish-act': {
+        'label': 'Ecclesiastical / Parish Register Act (Acte Original — Baptism / Marriage / Burial)',
+        'required_fields': [
+            'parish_name_and_diocese', 'register_year_and_folio_or_act_number', 'act_type',
+            'event_date_vs_act_date', 'subject_full_name_with_dit_or_alias',
+            'parents_full_names_with_mother_maiden_name', 'legitimacy_or_foundling_notation',
+            'godparents_parrain_marraine_or_witnesses_temoins', 'residences_and_occupations',
+            'prior_spouse_or_dispensation_consanguinity_degree', 'officiating_clergy',
+            'signatures_vs_marks_declarent_ne_savoir_signer', 'marginal_notes_mentions_marginales',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Inspect original parish handwriting line-by-line (acte original); preserve archaic spelling, '
+            'dit-names, Latin/French abbreviations, and marginal marriage/death notes verbatim.'
+        ),
+    },
+    'census': {
+        'label': 'Population Census Schedule',
+        'required_fields': [
+            'census_year_and_jurisdiction', 'enumeration_district_sheet_and_line_numbers',
+            'street_address_and_dwelling_family_numbers', 'household_members_list',
+            'relationship_to_head', 'sex_race_age_marital_status', 'birthplace_and_parents_birthplaces',
+            'immigration_year_and_naturalization_code', 'occupation_and_industry',
+            'enumerator_marks_or_corrections',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Census informant is usually INDETERMINATE (only 1940 marks informant with a circled X); '
+            'ages and immigration years frequently drift by 1-5 years across decades.'
+        ),
+    },
+    'newspaper': {
+        'label': 'Historic Newspaper Clipping / Obituary / Legal Notice',
+        'required_fields': [
+            'newspaper_title_city_and_issue_date', 'page_and_column_location',
+            'headline_and_notice_type', 'named_individuals_and_relationships',
+            'dates_addresses_and_places_mentioned', 'cemetery_funeral_or_probate_court_refs',
+            'ocr_or_print_damage_gaps',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Newspaper items are AUTHORED/SECONDARY clues (CLUE_NEEDS_PRIMARY_VERIFICATION) except for '
+            'statutory court/probate notices; verify every stated date and kinship against original vital/probate records.'
+        ),
+    },
+    'probate': {
+        'label': 'Will / Probate / Notarial Contract (Contrat de Mariage / Inventaire)',
+        'required_fields': [
+            'court_or_notary_name_and_jurisdiction', 'instrument_date_and_probate_date',
+            'testator_or_contracting_parties', 'named_heirs_spouses_children_and_residences',
+            'executors_guardians_and_witnesses', 'property_or_bequest_summary',
+            'signatures_marks_and_codicils',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Testator/notarial declarations are PRIMARY evidence for contemporary family relationships, '
+            'married daughters surnames, and property transfers.'
+        ),
+    },
+    'military': {
+        'label': 'Military Service / Draft Card / Pension / Muster Roll',
+        'required_fields': [
+            'conflict_branch_and_record_series', 'service_or_serial_or_claim_number',
+            'soldier_full_name_and_rank', 'birth_date_and_birthplace', 'residence_and_occupation',
+            'next_of_kin_or_widow_and_dependents', 'enlistment_discharge_and_unit_dates',
+            'physical_description_and_signature',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Self-signed WWI/WWII draft cards are PRIMARY for birth date/place and signature; '
+            'pension affidavits vary by deponent firsthand knowledge.'
+        ),
+    },
+    'auto': {
+        'label': 'General Archival Genealogical Document',
+        'required_fields': [
+            'document_type_and_language', 'jurisdiction_and_repository_stamps',
+            'event_date_and_recording_date', 'named_individuals_and_roles',
+            'places_and_addresses', 'relationships_stated', 'informant_and_signatures',
+            'marginalia_and_annotations',
+        ],
+        'primary_vs_secondary_reminder': (
+            'Classify every extracted fact by BCG 3x3 matrix (Original/Derivative/Authored x '
+            'Primary/Secondary/Indeterminate x Direct/Indirect/Negative).'
+        ),
+    },
+}
+
+
+def _htr_detect_magic(head: bytes) -> tuple[str, bool]:
+    if head.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg', True
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png', True
+    if head.startswith(b'RIFF') and head[8:12] == b'WEBP':
+        return 'image/webp', True
+    if head.startswith(b'GIF87a') or head.startswith(b'GIF89a'):
+        return 'image/gif', True
+    if head.startswith(b'%PDF-'):
+        return 'application/pdf', True
+    if head.startswith((b'II*\x00', b'MM\x00*')):
+        return 'image/tiff', True
+    low = head.lstrip()[:128].lower()
+    if low.startswith((b'<!doctype html', b'<html', b'<?xml')):
+        return 'text/html_or_xml_ERROR_PAGE', False
+    return 'unknown_binary_or_text', False
+
+
+def _build_htr_system_prompt(doc_type: str) -> str:
+    schema = _HTR_DOC_SCHEMAS.get(doc_type, _HTR_DOC_SCHEMAS['auto'])
+    fields_csv = ', '.join(schema['required_fields'])
+    return (
+        f'You are a strict forensic paleographer transcribing an archival {schema["label"]}. '
+        'RULES (NON-NEGOTIABLE): '
+        '1) NEVER invent, guess silently, or modernize unreadable handwriting. Mark every illegible word as [illegible] '
+        'and every partial/uncertain reading as [?best_guess?] with alternatives in uncertain_tokens. '
+        '2) Produce valid JSON ONLY with keys: '
+        'verbatim_diplomatic_transcription (exact line-by-line transcription preserving spelling, abbreviations, strike-throughs), '
+        f'structured_fields (object covering: {fields_csv}; use null when absent — never fabricate), '
+        'uncertain_tokens (array of {token, line_hint, alternatives, reason}), '
+        'paleographic_notes (hand changes, marginalia, signatures vs X-marks, ink/damage issues), '
+        'evidence_evaluation ({source_type, primary_facts, secondary_or_indeterminate_facts, conflicts_or_red_flags}). '
+        f'3) GPS reminder: {schema["primary_vs_secondary_reminder"]}'
+    )
+
+
+def _format_batch_line(
+    fmt: str,
+    custom_id: str,
+    model: str,
+    system_prompt: str,
+    user_instruction: str,
+    mime_type: str,
+    b64_payload: str | None = None,
+    remote_url: str | None = None,
+) -> dict[str, Any]:
+    if fmt == 'anthropic-batch':
+        if remote_url:
+            media_block = (
+                {'type': 'document', 'source': {'type': 'url', 'url': remote_url}}
+                if mime_type == 'application/pdf'
+                else {'type': 'image', 'source': {'type': 'url', 'url': remote_url}}
+            )
+        else:
+            b64_val = b64_payload if b64_payload is not None else '<BASE64_OMITTED_PASS_--include-base64>'
+            media_block = (
+                {'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': b64_val}}
+                if mime_type == 'application/pdf'
+                else {'type': 'image', 'source': {'type': 'base64', 'media_type': mime_type, 'data': b64_val}}
+            )
+        return {
+            'custom_id': custom_id,
+            'params': {
+                'model': model,
+                'max_tokens': 2500,
+                'temperature': 0,
+                'system': system_prompt,
+                'messages': [
+                    {
+                        'role': 'user',
+                        'content': [
+                            media_block,
+                            {'type': 'text', 'text': user_instruction},
+                        ],
+                    }
+                ],
+            },
+        }
+    if fmt == 'openai-batch':
+        if remote_url:
+            img_url = remote_url
+        else:
+            b64_val = b64_payload if b64_payload is not None else '<BASE64_OMITTED_PASS_--include-base64>'
+            img_url = f'data:{mime_type};base64,{b64_val}'
+        return {
+            'custom_id': custom_id,
+            'method': 'POST',
+            'url': '/v1/chat/completions',
+            'body': {
+                'model': model,
+                'temperature': 0,
+                'max_tokens': 2500,
+                'response_format': {'type': 'json_object'},
+                'messages': [
+                    {'role': 'system', 'content': system_prompt},
+                    {
+                        'role': 'user',
+                        'content': [
+                            {'type': 'text', 'text': user_instruction},
+                            {'type': 'image_url', 'image_url': {'url': img_url, 'detail': 'high'}},
+                        ],
+                    },
+                ],
+            },
+        }
+    # gemini-batch (Vertex / Gemini Batch API JSONL format)
+    if remote_url:
+        part_media: dict[str, Any] = {'fileData': {'mimeType': mime_type, 'fileUri': remote_url}}
+    else:
+        b64_val = b64_payload if b64_payload is not None else '<BASE64_OMITTED_PASS_--include-base64>'
+        part_media = {'inlineData': {'mimeType': mime_type, 'data': b64_val}}
+    return {
+        'key': custom_id,
+        'request': {
+            'systemInstruction': {'parts': [{'text': system_prompt}]},
+            'generationConfig': {'temperature': 0, 'responseMimeType': 'application/json'},
+            'contents': [
+                {
+                    'role': 'user',
+                    'parts': [
+                        part_media,
+                        {'text': user_instruction},
+                    ],
+                }
+            ],
+        },
+    }
+
+
+def cmd_batch_htr_manifest(args: argparse.Namespace) -> dict[str, Any]:
+    import base64
+    import hashlib
+    import os
+
+    fmt = args.format
+    default_models = {
+        'anthropic-batch': 'claude-sonnet-4-5',
+        'openai-batch': 'gpt-4o',
+        'gemini-batch': 'gemini-2.5-pro',
+    }
+    model = (args.model or '').strip() or default_models[fmt]
+    doc_type = args.doc_type
+    system_prompt = _build_htr_system_prompt(doc_type)
+    max_bytes = int(max(0.1, float(args.max_inline_mb)) * 1024 * 1024)
+    embed_b64 = bool(args.include_base64 or args.jsonl_out)
+
+    candidate_files: list[str] = list(args.files or [])
+    if args.dir:
+        scan_dir = os.path.abspath(args.dir)
+        if not os.path.isdir(scan_dir):
+            raise ValueError(f'Directory not found: {args.dir}')
+        valid_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.tif', '.tiff', '.pdf'}
+        for root_dir, _, filenames in os.walk(scan_dir):
+            for fn in sorted(filenames):
+                if os.path.splitext(fn)[1].lower() in valid_exts:
+                    candidate_files.append(os.path.join(root_dir, fn))
+
+    candidate_urls: list[str] = [u.strip() for u in (args.urls or []) if u.strip()]
+
+    if not args.demo and not candidate_files and not candidate_urls:
+        raise ValueError('Provide --files, --dir, --urls, or --demo to build a batch HTR manifest.')
+
+    seen_sha256: dict[str, str] = {}
+    accepted_items: list[dict[str, Any]] = []
+    rejected_items: list[dict[str, Any]] = []
+    batch_lines: list[dict[str, Any]] = []
+
+    if args.demo:
+        demo_entries = [
+            {
+                'custom_id': 'demo_mo_death_cert_001',
+                'source': 'https://www.sos.mo.gov/images/archives/deathcerts/1955/1955_00029268.PDF',
+                'mime_type': 'application/pdf',
+                'note': 'Official Missouri Death Certificate PDF (downloaded via us_vital_census_cli.py mo-death-certs)',
+            },
+            {
+                'custom_id': 'demo_ga_death_cert_002',
+                'source': 'https://vault.georgiaarchives.org/iiif/2/gadeaths:100/full/full/0/default.jpg',
+                'mime_type': 'image/jpeg',
+                'note': 'Official Georgia Archives Virtual Vault IIIF Death Certificate JPEG',
+            },
+        ]
+        for de in demo_entries:
+            user_inst = (
+                f'Transcribe this historical {doc_type} scan ({de["note"]}) into strict GPS JSON. '
+                'Flag all unreadable words with [illegible] or [?guess?].'
+            )
+            line_obj = _format_batch_line(
+                fmt=fmt,
+                custom_id=de['custom_id'],
+                model=model,
+                system_prompt=system_prompt,
+                user_instruction=user_inst,
+                mime_type=de['mime_type'],
+                remote_url=de['source'],
+            )
+            batch_lines.append(line_obj)
+            accepted_items.append({
+                'custom_id': de['custom_id'],
+                'kind': 'demo_remote_url',
+                'source': de['source'],
+                'mime_type': de['mime_type'],
+                'sha256': None,
+            })
+
+    for idx, fpath in enumerate(candidate_files, start=1):
+        abs_p = os.path.abspath(fpath)
+        if not os.path.isfile(abs_p):
+            rejected_items.append({'source': fpath, 'reason': 'FILE_NOT_FOUND'})
+            continue
+        size = os.path.getsize(abs_p)
+        if size == 0:
+            rejected_items.append({'source': abs_p, 'reason': 'EMPTY_0_BYTE_FILE'})
+            continue
+        with open(abs_p, 'rb') as fh:
+            raw = fh.read()
+        mime_type, ok_magic = _htr_detect_magic(raw[:256])
+        if not ok_magic:
+            rejected_items.append({
+                'source': abs_p,
+                'size_bytes': size,
+                'detected_magic': mime_type,
+                'reason': 'FAILED_MAGIC_BYTE_FIREWALL (likely HTML 403/login page saved with image/pdf extension!)',
+            })
+            continue
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest in seen_sha256:
+            rejected_items.append({
+                'source': abs_p,
+                'sha256': digest,
+                'duplicate_of': seen_sha256[digest],
+                'reason': 'DUPLICATE_SHA256_SKIPPED_TO_SAVE_BATCH_TOKENS',
+            })
+            continue
+        seen_sha256[digest] = abs_p
+        if size > max_bytes:
+            rejected_items.append({
+                'source': abs_p,
+                'size_bytes': size,
+                'max_inline_bytes': max_bytes,
+                'reason': 'EXCEEDS_MAX_INLINE_MB (split PDF pages or downsample scan before batch submission)',
+            })
+            continue
+        if mime_type == 'application/pdf' and fmt == 'openai-batch':
+            rejected_items.append({
+                'source': abs_p,
+                'detected_magic': mime_type,
+                'reason': 'OPENAI_CHAT_IMAGE_URL_REQUIRES_RASTER_IMAGE (convert PDF pages to PNG/JPG via pdftoppm or use --format anthropic-batch / gemini-batch)',
+            })
+            continue
+
+        base_slug = re.sub(r'[^A-Za-z0-9_-]+', '_', os.path.splitext(os.path.basename(abs_p))[0])[:36]
+        custom_id = f'htr_{idx:04d}_{base_slug}_{digest[:8]}'
+        user_inst = (
+            f'Transcribe local archival file "{os.path.basename(abs_p)}" (SHA-256: {digest[:16]}, doc_type={doc_type}) '
+            'following all strict GPS diplomatic transcription rules. Return JSON only.'
+        )
+        b64_str = base64.b64encode(raw).decode('ascii') if embed_b64 else None
+        line_obj = _format_batch_line(
+            fmt=fmt,
+            custom_id=custom_id,
+            model=model,
+            system_prompt=system_prompt,
+            user_instruction=user_inst,
+            mime_type=mime_type,
+            b64_payload=b64_str,
+        )
+        batch_lines.append(line_obj)
+        accepted_items.append({
+            'custom_id': custom_id,
+            'kind': 'local_file',
+            'source': abs_p,
+            'mime_type': mime_type,
+            'size_bytes': size,
+            'sha256': digest,
+            'base64_embedded': embed_b64,
+        })
+
+    for uidx, u in enumerate(candidate_urls, start=1):
+        low_u = u.lower()
+        mime_type = 'application/pdf' if low_u.endswith('.pdf') else ('image/png' if low_u.endswith('.png') else 'image/jpeg')
+        custom_id = f'htr_url_{uidx:04d}_{hashlib.sha256(u.encode("utf-8")).hexdigest()[:10]}'
+        user_inst = f'Transcribe archival scan at {u} (doc_type={doc_type}) into strict GPS JSON. Mark unreadable text [illegible].'
+        line_obj = _format_batch_line(
+            fmt=fmt,
+            custom_id=custom_id,
+            model=model,
+            system_prompt=system_prompt,
+            user_instruction=user_inst,
+            mime_type=mime_type,
+            remote_url=u,
+        )
+        batch_lines.append(line_obj)
+        accepted_items.append({
+            'custom_id': custom_id,
+            'kind': 'remote_url',
+            'source': u,
+            'mime_type': mime_type,
+            'sha256': None,
+        })
+
+    jsonl_written = None
+    if args.jsonl_out:
+        out_p = os.path.abspath(args.jsonl_out)
+        os.makedirs(os.path.dirname(out_p) or '.', exist_ok=True)
+        with open(out_p, 'w', encoding='utf-8') as jf:
+            for item in batch_lines:
+                jf.write(json.dumps(item, ensure_ascii=False) + '\n')
+        jsonl_written = out_p
+
+    # Preview without huge base64 strings flooding stdout
+    preview_requests = []
+    for req in batch_lines[:2]:
+        txt = json.dumps(req, ensure_ascii=False)
+        if len(txt) > 1600:
+            preview_requests.append({'custom_id': req.get('custom_id') or req.get('key'), 'truncated_preview': txt[:900] + '...[base64 truncated in summary]'})
+        else:
+            preview_requests.append(req)
+
+    return {
+        'tool': 'batch-htr-manifest',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'batch_format': fmt,
+        'model': model,
+        'doc_type': doc_type,
+        'schema_label': _HTR_DOC_SCHEMAS[doc_type]['label'],
+        'accepted_count': len(accepted_items),
+        'rejected_count': len(rejected_items),
+        'jsonl_written_path': jsonl_written,
+        'accepted_items': accepted_items,
+        'rejected_items': rejected_items,
+        'sample_request_preview': preview_requests,
+        'cost_and_model_guidance': {
+            'batch_savings': 'Anthropic Message Batches, OpenAI Batch API, and Gemini Batch Mode typically cut VLM transcription cost by ~50% vs synchronous calls.',
+            'recommended_vlms_for_handwriting': [
+                'Cloud top tier: Claude Opus / Sonnet (Anthropic Message Batches; native PDF + cursive handwriting support) & Gemini 2.5 Pro.',
+                'Local/Open-Weight VLMs (use --format openai-batch against local vLLM / MLX / Ollama): Qwen2.5-VL / Qwen3-VL, Stanford CHURRO (3B historical HTR VLM), and Kraken + eScriptorium.',
+            ],
+            'mandatory_human_verification': (
+                'Treat VLM handwriting output as a DERIVATIVE transcription draft. Always spot-check uncertain_tokens '
+                '([illegible] / [?guess?]), proper names, dates, and marginal annotations directly against the original image!'
+            ),
+        },
+    }
+
+
+# =============================================================================
+# 8. Cross-Provider Blind Handwriting Review (Pure-Stdlib Metadata Stripper)
+# =============================================================================
+
+import hashlib as _blind_hashlib
+import struct as _blind_struct
+import zlib as _blind_zlib
+
+_PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
+# Keep critical pixel/palette chunks + safe color/geometry chunks; strip all text/EXIF/XMP/time/custom chunks.
+_PNG_KEEP_CHUNKS = {
+    b'IHDR', b'PLTE', b'IDAT', b'IEND',
+    b'tRNS', b'gAMA', b'cHRM', b'sRGB', b'pHYs', b'bKGD', b'sBIT',
+}
+
+_JPEG_MARKER_NAMES: dict[int, str] = {
+    0xE1: 'APP1/EXIF_XMP',
+    0xE2: 'APP2/ICC_FPXR',
+    0xE3: 'APP3/META',
+    0xE4: 'APP4',
+    0xE5: 'APP5',
+    0xE6: 'APP6',
+    0xE7: 'APP7',
+    0xE8: 'APP8',
+    0xE9: 'APP9',
+    0xEA: 'APP10',
+    0xEB: 'APP11',
+    0xEC: 'APP12/Ducky',
+    0xED: 'APP13/IPTC_Photoshop',
+    0xEF: 'APP15',
+    0xFE: 'COM/Comment',
+}
+
+
+def _strip_png_metadata(raw: bytes) -> tuple[bytes, list[str]]:
+    """Pure-stdlib RFC 2083 PNG metadata stripper (strips tEXt, iTXt, zTXt, eXIf, tIME, iCCP, etc.)."""
+    if not raw.startswith(_PNG_MAGIC):
+        raise ValueError('Not a valid PNG (bad magic signature)')
+    out = bytearray(_PNG_MAGIC)
+    removed: list[str] = []
+    pos = len(_PNG_MAGIC)
+    total = len(raw)
+    saw_iend = False
+    while pos + 12 <= total:
+        length = _blind_struct.unpack('>I', raw[pos:pos + 4])[0]
+        ctype = raw[pos + 4:pos + 8]
+        chunk_end = pos + 12 + length
+        if chunk_end > total:
+            raise ValueError(f'Truncated PNG chunk {ctype!r} at offset {pos}')
+        if ctype in _PNG_KEEP_CHUNKS:
+            out.extend(raw[pos:chunk_end])
+        else:
+            label = ctype.decode('ascii', errors='replace')
+            removed.append(f'{label} ({length + 12}B)')
+        pos = chunk_end
+        if ctype == b'IEND':
+            saw_iend = True
+            break
+    if not saw_iend:
+        raise ValueError('PNG missing IEND chunk')
+    if pos < total:
+        removed.append(f'TRAILING_POST_IEND ({total - pos}B)')
+    return bytes(out), removed
+
+
+def _strip_jpeg_metadata(raw: bytes) -> tuple[bytes, list[str]]:
+    """Pure-stdlib ITU-T T.81 JPEG stripper (removes APP1-APP13, APP15, COM; keeps APP0/APP14/SOF/DHT/DQT/SOS)."""
+    if not raw.startswith(b'\xff\xd8\xff'):
+        raise ValueError('Not a valid JPEG (bad SOI magic bytes)')
+    out = bytearray(b'\xff\xd8')
+    removed: list[str] = []
+    pos = 2
+    n = len(raw)
+    saw_eoi = False
+
+    while pos < n:
+        if raw[pos] != 0xFF:
+            raise ValueError(f'Expected JPEG marker 0xFF at offset {pos}, got 0x{raw[pos]:02X}')
+        while pos < n and raw[pos] == 0xFF:
+            pos += 1
+        if pos >= n:
+            break
+        marker = raw[pos]
+        pos += 1
+
+        if marker == 0xD9:  # EOI
+            out.extend(b'\xff\xd9')
+            saw_eoi = True
+            if pos < n:
+                removed.append(f'TRAILING_POST_EOI ({n - pos}B)')
+            break
+
+        if marker == 0x01 or (0xD0 <= marker <= 0xD8):
+            out.extend(bytes((0xFF, marker)))
+            continue
+
+        if pos + 2 > n:
+            raise ValueError(f'Truncated JPEG segment length for marker 0x{marker:02X}')
+        seg_len = _blind_struct.unpack('>H', raw[pos:pos + 2])[0]
+        if seg_len < 2 or pos + seg_len > n:
+            raise ValueError(f'Invalid JPEG segment length {seg_len} for marker 0x{marker:02X}')
+
+        if marker == 0xDA:  # SOS: emit header, then copy entropy scan bytes until next real marker
+            out.extend(bytes((0xFF, marker)))
+            out.extend(raw[pos:pos + seg_len])
+            pos += seg_len
+            scan_start = pos
+            while pos < n:
+                idx = raw.find(b'\xff', pos)
+                if idx == -1:
+                    out.extend(raw[scan_start:n])
+                    pos = n
+                    break
+                j = idx + 1
+                while j < n and raw[j] == 0xFF:
+                    j += 1
+                if j >= n:
+                    out.extend(raw[scan_start:n])
+                    pos = n
+                    break
+                nxt = raw[j]
+                if nxt == 0x00 or (0xD0 <= nxt <= 0xD7):
+                    pos = j + 1
+                    continue
+                out.extend(raw[scan_start:idx])
+                pos = idx
+                break
+            continue
+
+        # Strip EXIF/XMP/IPTC/Photoshop/Comment segments (APP1..APP13, APP15, COM)
+        # Keep APP0 (0xE0 JFIF) and APP14 (0xEE Adobe color transform) + coding tables/frames.
+        if marker == 0xFE or (0xE1 <= marker <= 0xED) or marker == 0xEF:
+            name = _JPEG_MARKER_NAMES.get(marker, f'0x{marker:02X}')
+            removed.append(f'{name} ({seg_len + 2}B)')
+        else:
+            out.extend(bytes((0xFF, marker)))
+            out.extend(raw[pos:pos + seg_len])
+        pos += seg_len
+
+    if not saw_eoi:
+        raise ValueError('JPEG missing EOI (0xFFD9) marker')
+    return bytes(out), removed
+
+
+def _build_synthetic_demo_png(spoiler_text: str) -> bytes:
+    """Build a valid 1x1 PNG with an embedded tEXt spoiler chunk for deterministic self-test."""
+    def _chunk(ctype: bytes, payload: bytes) -> bytes:
+        crc = _blind_zlib.crc32(ctype + payload) & 0xFFFFFFFF
+        return _blind_struct.pack('>I', len(payload)) + ctype + payload + _blind_struct.pack('>I', crc)
+
+    ihdr = _blind_struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0)
+    idat = _blind_zlib.compress(b'\x00\xff\xff\xff')
+    text_payload = b'GenealogyHypothesis\x00' + spoiler_text.encode('latin-1', errors='replace')
+    return (
+        _PNG_MAGIC
+        + _chunk(b'IHDR', ihdr)
+        + _chunk(b'tEXt', text_payload)
+        + _chunk(b'IDAT', idat)
+        + _chunk(b'IEND', b'')
+    )
+
+
+def _build_synthetic_demo_jpeg(spoiler_text: str) -> bytes:
+    """Build a minimal valid JPEG structure with embedded APP1 EXIF + COM spoiler segments."""
+    app0_body = b'JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00'
+    app0 = b'\xff\xe0' + _blind_struct.pack('>H', len(app0_body) + 2) + app0_body
+    app1_body = b'Exif\x00\x00' + spoiler_text.encode('ascii', errors='replace')
+    app1 = b'\xff\xe1' + _blind_struct.pack('>H', len(app1_body) + 2) + app1_body
+    com_body = spoiler_text.encode('ascii', errors='replace')
+    com = b'\xff\xfe' + _blind_struct.pack('>H', len(com_body) + 2) + com_body
+    sof0_body = b'\x08\x00\x01\x00\x01\x01\x01\x11\x00'
+    sof0 = b'\xff\xc0' + _blind_struct.pack('>H', len(sof0_body) + 2) + sof0_body
+    sos_body = b'\x01\x01\x00\x00\x3f\x00'
+    sos = b'\xff\xda' + _blind_struct.pack('>H', len(sos_body) + 2) + sos_body + b'\x00\xff\x00\x7f'
+    return b'\xff\xd8' + app0 + app1 + com + sof0 + sos + b'\xff\xd9'
+
+
+def cmd_blind_htr_prep(args: argparse.Namespace) -> dict[str, Any]:
+    """Strip PNG/JPEG metadata and create neutral anonymized copies for cross-provider blind handwriting review."""
+    neutral_question = (args.question or '').strip()
+    blind_prompt_template = (
+        'BLIND HANDWRITING TRANSCRIPTION PROTOCOL (ZERO CONTEXT):\n'
+        '1. Read ONLY the visible ink strokes in this image. Do NOT guess names, dates, or towns from prior context.\n'
+        '2. Preserve original spelling, capitalization, diacritics, abbreviations, and line breaks verbatim.\n'
+        '3. Mark unreadable characters [illegible] and uncertain letters [?guess?]; list alternative letter readings separately.\n'
+        '4. Transcribe marginal annotations, struck-through words, and pre-printed form labels distinctly from handwritten entries.\n'
+        f'5. Task: {neutral_question}'
+    )
+    zero_genai_cleanup_rules = [
+        'NON-DESTRUCTIVE RULE: Never overwrite or alter the original downloaded archival scan; keep original SHA-256 immutable.',
+        'ALLOWED DETERMINISTIC PREPROCESSING ONLY: Straighten/deskew, crop margins, lossless rotation, gentle grayscale/contrast stretch (histogram/levels) to improve readability.',
+        'STRICTLY FORBIDDEN ON TEXT/HANDWRITING/DATES: NEVER apply generative AI image upscalers, neural super-resolution, diffusion enhancers, or inpainting to archival text — neural enhancers hallucinate plausible-looking wrong digits (3 vs 8, 1 vs 7), invented strokes, and false diacritics!',
+        'CROSS-PROVIDER BLIND VERIFICATION: Send the anonymized blind_* copy (metadata stripped, neutral filename, zero hypothesized surname/date/place in prompt) to a SECOND independent VLM provider or fresh unprimed session, then diff character-by-character against Pass 1. Any disagreement stays flagged as UNRESOLVED until verified against corroborating records.',
+    ]
+
+    if args.demo:
+        spoiler = 'SPOILER_HYPOTHESIS: Anselmo DiLeo Nocara 1881-06-11'
+        png_orig = _build_synthetic_demo_png(spoiler)
+        png_clean, png_removed = _strip_png_metadata(png_orig)
+        jpg_orig = _build_synthetic_demo_jpeg(spoiler)
+        jpg_clean, jpg_removed = _strip_jpeg_metadata(jpg_orig)
+        spoiler_bytes = b'Anselmo'
+        return {
+            'tool': 'blind-htr-prep',
+            'mode': 'demo_self_test',
+            'status': 'DETERMINISTIC_VERIFIED',
+            'self_test_results': [
+                {
+                    'format': 'image/png',
+                    'original_bytes': len(png_orig),
+                    'stripped_bytes': len(png_clean),
+                    'bytes_removed': len(png_orig) - len(png_clean),
+                    'segments_removed': png_removed,
+                    'spoiler_present_before': spoiler_bytes in png_orig,
+                    'spoiler_present_after': spoiler_bytes in png_clean,
+                    'valid_magic_after': png_clean.startswith(_PNG_MAGIC),
+                },
+                {
+                    'format': 'image/jpeg',
+                    'original_bytes': len(jpg_orig),
+                    'stripped_bytes': len(jpg_clean),
+                    'bytes_removed': len(jpg_orig) - len(jpg_clean),
+                    'segments_removed': jpg_removed,
+                    'spoiler_present_before': spoiler_bytes in jpg_orig,
+                    'spoiler_present_after': spoiler_bytes in jpg_clean,
+                    'valid_magic_after': jpg_clean.startswith(b'\xff\xd8\xff') and jpg_clean.endswith(b'\xff\xd9'),
+                },
+            ],
+            'zero_hint_cross_provider_prompt': blind_prompt_template,
+            'non_destructive_scan_cleanup_rules': zero_genai_cleanup_rules,
+        }
+
+    candidates: list[str] = list(args.files or [])
+    if args.dir:
+        dpath = os.path.abspath(args.dir)
+        if not os.path.isdir(dpath):
+            raise ValueError(f'--dir not found: {args.dir}')
+        for root_dir, _, fnames in os.walk(dpath):
+            for fn in sorted(fnames):
+                if os.path.splitext(fn)[1].lower() in ('.png', '.jpg', '.jpeg'):
+                    candidates.append(os.path.join(root_dir, fn))
+    if not candidates:
+        raise ValueError('Provide --files <img...>, --dir <folder>, or --demo')
+    if not args.out_dir:
+        raise ValueError('Provide --out-dir <dest_folder> for anonymized stripped copies (originals are never modified)')
+
+    out_dir = os.path.abspath(args.out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    processed: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
+    seen_hashes: dict[str, str] = {}
+
+    for idx, fpath in enumerate(candidates, start=1):
+        abs_p = os.path.abspath(fpath)
+        if not os.path.isfile(abs_p):
+            rejected.append({'source': fpath, 'reason': 'FILE_NOT_FOUND'})
+            continue
+        with open(abs_p, 'rb') as fh:
+            raw = fh.read()
+        if not raw:
+            rejected.append({'source': abs_p, 'reason': 'EMPTY_0_BYTE_FILE'})
+            continue
+        orig_sha = _blind_hashlib.sha256(raw).hexdigest()
+        if orig_sha in seen_hashes:
+            rejected.append({
+                'source': abs_p,
+                'duplicate_of': seen_hashes[orig_sha],
+                'reason': 'DUPLICATE_SHA256_SKIPPED',
+            })
+            continue
+        seen_hashes[orig_sha] = abs_p
+
+        if raw.startswith(_PNG_MAGIC):
+            ext = '.png'
+            mime = 'image/png'
+            try:
+                stripped, removed = _strip_png_metadata(raw)
+            except ValueError as exc:
+                rejected.append({'source': abs_p, 'reason': f'PNG_PARSE_ERROR: {exc}'})
+                continue
+        elif raw.startswith(b'\xff\xd8\xff'):
+            ext = '.jpg'
+            mime = 'image/jpeg'
+            try:
+                stripped, removed = _strip_jpeg_metadata(raw)
+            except ValueError as exc:
+                rejected.append({'source': abs_p, 'reason': f'JPEG_PARSE_ERROR: {exc}'})
+                continue
+        else:
+            rejected.append({
+                'source': abs_p,
+                'reason': 'UNSUPPORTED_OR_BAD_MAGIC (blind-htr-prep strips pure-stdlib PNG/JPEG only; rejects HTML-as-image!)',
+            })
+            continue
+
+        blind_name = f'blind_{idx:03d}_{orig_sha[:8]}{ext}'
+        blind_path = os.path.join(out_dir, blind_name)
+        if os.path.abspath(blind_path) == abs_p:
+            raise RuntimeError('Refusing to overwrite original archival image; choose a separate --out-dir!')
+        with open(blind_path, 'wb') as out_fh:
+            out_fh.write(stripped)
+
+        processed.append({
+            'blind_filename': blind_name,
+            'blind_path': blind_path,
+            'blind_sha256': _blind_hashlib.sha256(stripped).hexdigest(),
+            'mime_type': mime,
+            'original_path': abs_p,
+            'original_sha256': orig_sha,
+            'original_bytes': len(raw),
+            'blind_bytes': len(stripped),
+            'bytes_stripped': len(raw) - len(stripped),
+            'segments_removed': removed,
+        })
+
+    return {
+        'tool': 'blind-htr-prep',
+        'mode': 'live_strip',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'out_dir': out_dir,
+        'processed_count': len(processed),
+        'rejected_count': len(rejected),
+        'chain_of_custody': processed,
+        'rejected_items': rejected,
+        'zero_hint_cross_provider_prompt': blind_prompt_template,
+        'non_destructive_scan_cleanup_rules': zero_genai_cleanup_rules,
     }
 
 
