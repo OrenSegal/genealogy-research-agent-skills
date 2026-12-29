@@ -68,12 +68,94 @@ class Page(Base):
         with self.assertRaises(SystemExit):
             page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "3"})
 
+    def test_the_page_asks_nothing_of_the_internet(self):
+        site = self.build()
+        for n in ("index.html", "engine.css"):
+            self.assertNotRegex(site[n].replace("http://www.w3.org", ""), r"https?://", n)
+
+    def test_settings_change_the_page_and_a_wrong_one_stops_it(self):
+        home = self.file().parent
+        (home / "page.json").write_text(json.dumps({"title": "Almasi & co", "sections": ["timeline", "known"], "accent": "#2f5d3a",
+                                                    "lines": ["#112233"], "fonts": {"headings": "Palatino"}, "words": {"timeline": ["Years <1>", ""]}}))
+        (home / "page.css").write_text("h1{letter-spacing:1px}")
+        site = self.build()
+        html = site["index.html"]
+        self.assertIn("<h1>Almasi &amp; co</h1>", html)
+        self.assertIn("<h2>Years &lt;1&gt;</h2>", html)
+        self.assertLess(html.index('id="tree-top"'), html.index('id="timeline"'))
+        self.assertLess(html.index('id="timeline"'), html.index('id="known"'))
+        self.assertIn("hidden", html[html.index('id="circle"') - 40:html.index('id="circle"')])
+        self.assertIn("--brick:light-dark(#2f5d3a", site["engine.css"])
+        self.assertTrue(site["engine.css"].rstrip().endswith("h1{letter-spacing:1px}"))
+        self.assertIn("#112233", site["tree.js"])
+        for wrong in ({"colour": "x"}, {"accent": "red"}, {"accent": "#ffee88"}, {"sections": ["map"]}, {"fonts": {"text": "x;}"}}, {"round": True}):
+            with self.subTest(wrong), self.assertRaises(SystemExit):
+                page.settings(json.dumps(wrong))
+
+    def test_a_living_name_in_the_settings_stops_the_build(self):
+        (self.file().parent / "page.json").write_text('{"title": "The tree of Dana Almasi"}')
+        with mock.patch.object(sys, "argv", ["page.py", str(self.dir), str(self.dir / "site")]):
+            self.assertEqual(quiet(page.main)[0], 1)
+
+    def test_the_page_says_what_is_proven_and_asks_only_about_people_it_may_name(self):
+        html = self.build()["index.html"]
+        self.assertIn("named of 2<", html)
+        self.assertIn("Who were the parents of Peter Almasi?", html)
+        self.assertNotIn("parents of Living", html)
+        self.assertNotIn("parents of Private", self.build("--wide")["index.html"])
+
     def test_hebrew_of_another_page_stays_out(self):
         table = {"One": "\u05d0", "A private question": "\u05d1"}
         self.assertEqual(page.hebrew(table, "<p>One</p>"), {"One": "\u05d0"})
 
 
 class Family(Base):
+    def test_agents_that_start_together_share_out_the_work(self):
+        self.file()
+        quiet(family.init, self.dir)
+        run = lambda *a: subprocess.Popen([sys.executable, str(SKILL / "scripts/family.py"), *a], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+        jobs = [run("take", str(self.dir), "--as", f"W{n}") for n in range(5)]
+        jobs += [run("log", str(self.dir), "--site", f"S{n}", "--query", "q", "--read", "all", "--status", "partial") for n in range(8)]
+        for j in jobs:
+            j.communicate()
+        held = family.claims(self.dir)
+        self.assertEqual(len(held), len({who for who, _, _ in held.values()}))
+        self.assertIn("P2", held)
+        self.assertEqual(sorted(int(e["n"]) for e in family.searches(self.dir)), list(range(1, 9)))
+        self.assertFalse((self.dir / ".lock").exists())
+
+    def test_a_claim_is_refused_given_back_and_goes_stale(self):
+        self.file()
+        quiet(family.init, self.dir)
+        self.assertEqual(quiet(family.take, self.dir, "A", None, "https://Site.example/x")[0], 0)
+        self.assertEqual(quiet(family.take, self.dir, "B", None, "site.example")[0], 1)
+        code, order = quiet(family.take, self.dir, "A", "P2", None)
+        self.assertIn("Settles it", order)
+        self.assertIn("docs/inbox/A.md", order)
+        self.assertIn("TAKEN by A", quiet(family.following, self.dir, 5)[1])
+        self.assertEqual(quiet(family.drop, self.dir, "B", "P2", None)[0], 1)
+        self.assertEqual(quiet(family.drop, self.dir, "A", None, "site.example")[0], 0)
+        self.assertEqual(list(family.claims(self.dir)), ["P2"])
+        lanes = self.dir / "docs/lanes.md"
+        lanes.write_text(re.sub(r"\d{4}-\d\d-\d\d", "2020-01-01", lanes.read_text()))
+        self.assertEqual(quiet(family.take, self.dir, "B", "P2", None)[0], 0)
+        (self.dir / "closed-sites.json").write_text('{"shut.example": {}}')
+        self.assertIn("closed", quiet(family.take, self.dir, "B", None, "shut.example")[1])
+
+    def test_another_file_is_compared_and_nothing_changes(self):
+        before = self.file().read_bytes()
+        other = copy.deepcopy(self.tree)
+        other["people"].append({"id": "P9", "name": "Berta Almasi", "surname": "Almasi", "status": "dead",
+                                "facts": [{"type": "birth", "date": "1861", "mark": "g"}, {"type": "death", "date": "1900", "mark": "g"}]})
+        other["links"].append({"child": "P9", "parent": "P5", "kind": "birth", "grade": "D", "why": "x", "settles": "x"})
+        next(f for f in next(p for p in other["people"] if p["id"] == "P2")["facts"] if f["type"] == "death")["date"] = "1999"
+        (self.dir / "o.ged").write_text(gedcom.write(other, family.MARKS)[0], encoding="utf-8")
+        code, said = quiet(family.compare, self.dir, self.dir / "o.ged")
+        self.assertEqual(code, 0)
+        self.assertIn("Berta Almasi, child of Jakab Almasi (P5)", said)
+        self.assertIn("Peter Almasi (P2): death 1999 there", said)
+        self.assertEqual((self.dir / "tree.json").read_bytes(), before)
+
     def test_example_is_clean_and_nothing_above_a_relatives_word_is_proven(self):
         self.assertEqual(family.structure(self.tree), [])
         level, holds, weak = family.proven(self.tree)
@@ -183,7 +265,7 @@ class Site(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         Site.seen.append((self.path, self.headers["User-Agent"]))
-        code = int(self.path.strip("/").split("/")[1])
+        code = int(self.path.strip("/").split("/")[1][:3])
         self.send_response(code)
         if code == 302:
             self.send_header("Location", "http://localhost:1/page")
@@ -205,7 +287,9 @@ class Gate(Base):
         for p in (mock.patch.object(lookup, "APIS", ("127.0.0.1/api/",)),
                   mock.patch.object(lookup.time, "sleep"),
                   mock.patch.object(urllib.request.OpenerDirector, "open", urllib.request.OpenerDirector.open),
-                  mock.patch.dict(os.environ, {"GENEALOGY_CLOSED_SITES": str(self.dir / "closed.json")})):
+                  mock.patch.object(lookup, "is_api", lambda url: url.startswith("http://127.0.0.1")),
+                  mock.patch.dict(os.environ, {"GENEALOGY_CLOSED_SITES": str(self.dir / "closed.json"),
+                                               "GENEALOGY_TREE": str(self.dir / "tree.json")})):
             p.start()
             self.addCleanup(p.stop)
         lookup.guard()
@@ -245,8 +329,20 @@ class Gate(Base):
     def test_a_redirect_to_a_page_for_people_stops(self):
         self.stopped(302, 3)
 
+    def test_a_living_persons_name_is_never_sent(self):
+        self.file()
+        self.stopped("200?q=Dana%20Almasi", 5)
+        self.stopped("200?q=almasi&given=DANA", 5)
+        self.assertEqual(Site.seen, [])
+        self.assertEqual(self.get("200?q=Peter+Almasi"), b"{}")
+        with mock.patch.object(lookup, "LIVING_OK", True):
+            self.assertEqual(self.get("200?q=Dana+Almasi"), b"{}")
+        (self.dir / "tree.json").write_text("{broken")
+        self.stopped("200?q=x", 5)
+
     def test_only_published_apis(self):
-        with mock.patch.object(lookup, "APIS", REAL_APIS):
+        with mock.patch.object(lookup, "APIS", REAL_APIS), mock.patch.object(lookup, "is_api", REAL_CHECK):
+            self.assertFalse(lookup.is_api("http://archive.org/advancedsearch.php?q=x"), "not encrypted")
             for url in ("https://www.familysearch.org/ark:/61903/1", "https://catalog.archives.gov/proxy/v3/records",
                         "https://archive.org.evil.example/advancedsearch.php", "file:///etc/hosts",
                         "https://user@evil.example/archive.org/advancedsearch.php"):
@@ -300,8 +396,9 @@ class Keys(Base):
             self.assertEqual(str(self.sent[-1]).count("secret-"), 1)
             self.assertNotIn("secret", str(headers) + answer.url)
         urllib.request.urlopen("https://api.openarch.nl/x")
-        urllib.request.urlopen("http://www.loc.gov/x")
-        self.assertNotIn("secret", str(self.sent[-2:]))
+        self.assertNotIn("secret", str(self.sent[-1]))
+        with self.assertRaises(lookup.Stop):
+            urllib.request.urlopen("http://www.loc.gov/x")
 
     def test_a_script_cannot_see_a_key(self):
         with mock.patch.dict(os.environ, {"EUROPEANA_API_KEY": "secret"}):
@@ -388,7 +485,7 @@ class Readings(Base):
         self.assertEqual((row["reading"], row["earlier"][0]["reading"]), ("Kampen", "Kempen"))
 
 
-REAL_APIS = lookup.APIS
+REAL_APIS, REAL_CHECK = lookup.APIS, lookup.is_api
 
 
 class Import(Base):
@@ -418,11 +515,46 @@ class Import(Base):
         self.assertEqual(by["P3"]["facts"][0]["date"], "between 1861 and 1863")
         self.assertIn("Hebrew calendar", by["P4"]["facts"][0]["date"])
         self.assertEqual({x["grade"] for x in tree["links"]}, {"D"})
-        self.assertEqual({f["mark"] for p in tree["people"] for f in p["facts"]}, {"g"})
+        self.assertEqual({f["mark"] for p in tree["people"] for f in p["facts"]}, {"f"})
         self.assertEqual([x["kind"] for x in tree["links"] if x["child"] == "P3"], ["adoptive"])
         self.assertIn("Parish book of Bodrogfalva", by["P2"]["cites"])
         self.assertIn("Dana Almasi to Third Parent", (self.dir / "new/doubts.md").read_text(encoding="utf-8"))
         self.assertEqual(quiet(family.check, self.dir / "new/tree.json")[0], 0)
+
+    def test_a_private_mark_other_names_and_an_adoption_are_kept(self):
+        text = """0 HEAD\n0 @I1@ INDI\n1 NAME Ada /Rudd/\n1 NAME Ada /Rood/\n1 DEAT Y\n1 RESN confidential
+0 @I2@ INDI\n1 NAME Ben /Rudd/\n1 DEAT Y\n1 NOTE long\n0 @I3@ INDI\n1 NAME Cy /Rudd/\n1 FAMC @F1@\n2 PEDI adopted
+0 @F1@ FAM\n1 HUSB @I2@\n1 CHIL @I3@\n0 TRLR"""
+        code, out = self.bring(text)
+        tree = family.load(self.dir / "new/tree.json")
+        self.assertEqual((family.alive(tree), tree["subject"], tree["people"][0]["names"]), ({"P1", "P3"}, "P3", ["Ada Rood"]))
+        self.assertIn("NOTE 1", out)
+        shared = json.dumps(family.shareable(tree)[0])
+        self.assertNotIn("Ada", shared)
+        quiet(family.share, self.dir / "new/tree.json", self.dir / "out.ged")
+        self.assertIn("2 PEDI adopted", (self.dir / "out.ged").read_text())
+
+    def test_a_marriage_goes_out_and_comes_back(self):
+        self.by["P3"]["facts"].append({"type": "marriage", "date": "1911-06-18", "place": "Miskolc", "with": "P4", "mark": "d", "source": "S1"})
+        quiet(family.share, self.file(), self.dir / "a.ged")
+        self.bring((self.dir / "a.ged").read_text(encoding="utf-8"))
+        wed = [f for p in family.load(self.dir / "new/tree.json")["people"] for f in p["facts"] if f["type"] == "marriage"]
+        self.assertEqual([(f["date"], f["place"], f["with"]) for f in wed], [("1911-06-18", "Miskolc", "P4")])
+        data = page.from_tree(self.tree)
+        self.assertIn("Mor Almasi and Vilma Varga marry in Miskolc", [e[1] for e in data["events"]])
+        self.assertEqual(sum("with" in f[1] for p in data["people"] for f in p["f"]), 2)
+
+    def test_a_guess_in_our_own_export_stays_a_guess(self):
+        quiet(family.share, self.file(), self.dir / "a.ged")
+        self.bring((self.dir / "a.ged").read_text(encoding="utf-8"))
+        marks = {p["name"]: {f["mark"] for f in p["facts"]} for p in family.load(self.dir / "new/tree.json")["people"]}
+        self.assertEqual((marks["Simon Almasi"], marks["Mor Almasi"]), ({"g"}, {"f"}))
+
+    def test_old_letters_are_refused(self):
+        (self.dir / "old.ged").write_bytes(b"0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n1 NAME J\xe2ozsef\n")
+        code, out = quiet(family.bring, self.dir / "old.ged", self.dir / "new", None)
+        self.assertEqual(code, 1)
+        self.assertIn("UTF-8", out)
 
     def test_an_import_never_replaces_a_tree(self):
         self.bring()
@@ -452,6 +584,82 @@ class Import(Base):
         data = json.dumps(page.from_tree(family.load(self.dir / "new/tree.json")), ensure_ascii=False)
         self.assertIn("onerror", data)
         self.assertNotRegex(data, r'<|>|\\"')
+
+
+class Living(Base):
+    """Each of these once put a living person in a shared copy."""
+
+    def names(self, wide=False):
+        out, _, problems = family.shareable(self.tree, wide)
+        return json.dumps(problems or out)
+
+    def test_a_guess_never_makes_a_person_dead(self):
+        for fact in ({"type": "death", "mark": "g"}, {"type": "birth", "date": "1800", "mark": "g"}):
+            self.by["P1"].update(status="unknown", facts=[fact])
+            self.assertNotIn("Dana", self.names())
+
+    def test_conflicting_or_open_dates_mean_living(self):
+        birth = lambda d: {"type": "birth", "date": d, "mark": "f", "source": "S3"}
+        for facts in ([birth("1880"), birth("1971")], [birth("after 1900")], [birth("before 1990")]):
+            self.by["P1"].update(status="unknown", facts=facts)
+            self.assertNotIn("Dana", self.names())
+
+    def test_a_parent_of_someone_born_long_ago_is_dead(self):
+        self.by["P6"].update(status="unknown", facts=[])
+        self.assertNotIn("P6", family.alive(self.tree))
+
+    def test_an_id_that_is_a_name_is_replaced(self):
+        for x in self.tree["links"]:
+            x["child"] = "dana" if x["child"] == "P1" else x["child"]
+        self.by["P1"]["id"] = self.tree["subject"] = "dana"
+        self.by["P6"]["names"] = ["Shimon"]
+        self.assertNotIn("dana", self.names().lower())
+        self.assertIn('"P2"', self.names(), "story.js points at these ids")
+        self.assertEqual(page.leaks(self.tree, {"story.js": "faces:{dana:[]}"}), ["story.js: dana"])
+
+    def test_every_form_of_a_name_is_looked_for(self):
+        self.by["P1"]["names"] = ["Danushka"]
+        self.by["P3"]["facts"][0]["place"] = "Danushka's album"
+        self.assertIn("Nothing was written", self.names())
+
+    def test_a_note_in_a_dead_persons_name_stops_the_copy(self):
+        self.by["P2"]["name"] = "Peter Almasi (father of Dana Almasi)"
+        self.assertIn("Nothing was written", self.names())
+
+    def test_a_marriage_to_a_living_person_is_left_out(self):
+        self.by["P2"]["facts"].append({"type": "marriage", "date": "1999", "with": "P1", "mark": "f", "source": "S3"})
+        self.assertNotIn("1999", self.names())
+
+    def test_wide_hides_the_parents_of_the_living(self):
+        text = self.names(True)
+        for word in ("Dana", "Peter", "2004", "1931"):
+            self.assertNotIn(word, text)
+        self.assertIn("Mor Almasi", text)
+        self.by["P3"]["facts"][0]["place"] = "Peter's house"
+        self.assertIn("Nothing was written", self.names(True))
+
+
+class Next(Base):
+    def log(self, *extra):
+        args = ["family.py", "log", str(self.dir), "--for", "P2", "--site", "Registry", "--query", "Peter", "--read", "all", *extra]
+        with mock.patch.object(sys, "argv", args), mock.patch.object(sys, "stdout", io.TextIOWrapper(io.BytesIO())), \
+                mock.patch.object(sys, "stderr", io.TextIOWrapper(io.BytesIO())):
+            return family.main()
+
+    def test_the_widest_gap_comes_first_and_a_waiting_one_last(self):
+        self.file()
+        first = quiet(family.following, self.dir, 9)[1]
+        self.assertIn("1. Parents of Peter Almasi (P2). 3 rest on it.", first)
+        self.assertEqual(self.log("--status", "asked"), 0)
+        text = quiet(family.following, self.dir, 9)[1]
+        self.assertNotIn("1. Parents of Peter", text)
+        self.assertIn("WAITING", next(x for x in text.splitlines() if "Parents of Peter" in x))
+        self.assertIn("no answer yet", text)
+
+    def test_the_same_search_is_not_logged_twice(self):
+        self.assertEqual(self.log("--status", "read", "--control", "Varga: 14 rows"), 0)
+        self.assertEqual(self.log("--status", "read", "--control", "Varga: 14 rows"), 1)
+        self.assertEqual(self.log("--status", "read", "--control", "x", "--again", "new rows were added"), 0)
 
 
 class Files(Base):
