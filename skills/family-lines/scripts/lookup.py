@@ -209,6 +209,7 @@ def windows():
     def opened(file, *args, **kwargs):
         if isinstance(file, str) and file.startswith("/tmp/"):
             file = os.path.join(tempfile.gettempdir(), file[5:])
+            os.makedirs(os.path.dirname(file), exist_ok=True)
         return real(file, *args, **kwargs)
 
     builtins.open = opened

@@ -9,9 +9,13 @@
 """Stdlib-only CLI for Land, Probate & FAN-Club Archaeology in Genealogy.
 
 Live verified HTTP 200 API subcommands:
-  sanborn-maps     Query Library of Congress Sanborn Fire Insurance Maps (1867-1970) JSON API
+  sanborn-s3       ZERO-CLOUDFLARE Library of Congress Sanborn Fire Insurance Maps via AWS Open Data S3
+                   (50,600 maps, 440k JPEGs — fast per-state metadata CSV, sheet listing & JPEG download)
+  sanborn-maps     Query Library of Congress Sanborn Fire Insurance Maps (1867-1970) www.loc.gov JSON API
+                   (honors LOC_USER_AGENT allowlist env var, <= 1 req/5s & shared 1-hr 403/429 breaker)
   ia-directories   Query Internet Archive City Directories, Probate Indexes & County Plat Atlases
   geocode          Geocode historic street addresses & measure neighbor proximity via OSM Nominatim
+  us-census-geocode Geocode US addresses via US Census Bureau Geocoder (exact lat/lon & Census tracts)
   uk-gazette       Query The Gazette (London, Edinburgh, Belfast, 1665-present) statutory notices
 
 Deterministic archival forensics & playbooks:
@@ -21,6 +25,7 @@ Deterministic archival forensics & playbooks:
                    (co-occurrence, multi-record persistence, and role-weighted kinship priority)
   probate-playbook Escalation playbooks for loose probate packets, chancery partition suits,
                    dower releases, tax-list death dating, burned counties & street renumberings
+  heir-devolution  Exact fractional intestate succession calculator + Heir-Contact Ethics Firewall
 
 Stdlib-only, cross-process file-locked 1 req/s rate limit (/tmp/land_probate_ratelimit.lock),
 UTF-8 JSON output. Never bypasses CAPTCHAs, paywalls, or logins.
@@ -29,14 +34,18 @@ UTF-8 JSON output. Never bypasses CAPTCHAs, paywalls, or logins.
 from __future__ import annotations
 
 import argparse
+import csv
 import fcntl
+import hashlib
 import html as html_lib
+import io
 import json
 import math
 import os
 import re
 import sys
 import time
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from urllib import error as urllib_error
 from urllib import parse as urllib_parse
@@ -48,6 +57,12 @@ USER_AGENT = (
     'LandProbateGenealogyCLI/1.0 '
     '(https://github.com/ItIsCuthNotCup/genealogy-agent-skills; genealogy-research)'
 )
+LOC_BREAKER_FILE = '/tmp/loc_gov_circuit_breaker.json'
+LOC_LOCK_FILE = '/tmp/loc_gov_5s_ratelimit.lock'
+LOC_MIN_INTERVAL = 5.0
+LOC_BREAKER_COOLDOWN_SEC = 3600
+SANBORN_S3_BUCKET = 'https://loc-sanborn-maps.s3.us-west-2.amazonaws.com'
+SANBORN_S3_CACHE_DIR = '/tmp/sanborn_s3_cache'
 
 
 # ---------------------------------------------------------------------------
@@ -128,8 +143,362 @@ def strip_html(text: str | None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 1. Live HTTP 200: Library of Congress Sanborn Fire Insurance Maps API
+# 1. Library of Congress Sanborn Maps: Shared LoC Breaker + Zero-Cloudflare S3
 # ---------------------------------------------------------------------------
+
+SANBORN_S3_STATES: list[str] = [
+    'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'Baja California',
+    'British Columbia', 'California', 'Chihuahua', 'Coahuila', 'Colorado',
+    'Connecticut', 'Delaware', 'District Of Columbia', 'Distrito Federal',
+    'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa',
+    'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts',
+    'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana',
+    'Multiple States - Cuba', 'Multiple States - Us', 'Nebraska', 'Nevada',
+    'New Hampshire', 'New Jersey', 'New Mexico', 'New York',
+    'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon',
+    'Pennsylvania', 'Rhode Island', 'Sonora', 'South Carolina',
+    'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia',
+    'Washington', 'West Virginia', 'Wisconsin', 'Wyoming',
+]
+
+SANBORN_STATE_ALIASES: dict[str, str] = {
+    'al': 'Alabama', 'ak': 'Alaska', 'az': 'Arizona', 'ar': 'Arkansas',
+    'bc': 'British Columbia', 'ca': 'California', 'co': 'Colorado',
+    'ct': 'Connecticut', 'de': 'Delaware', 'dc': 'District Of Columbia',
+    'washington dc': 'District Of Columbia', 'district of columbia': 'District Of Columbia',
+    'fl': 'Florida', 'ga': 'Georgia', 'hi': 'Hawaii', 'id': 'Idaho',
+    'il': 'Illinois', 'in': 'Indiana', 'ia': 'Iowa', 'ks': 'Kansas',
+    'ky': 'Kentucky', 'la': 'Louisiana', 'me': 'Maine', 'md': 'Maryland',
+    'ma': 'Massachusetts', 'mi': 'Michigan', 'mn': 'Minnesota', 'ms': 'Mississippi',
+    'mo': 'Missouri', 'mt': 'Montana', 'ne': 'Nebraska', 'nv': 'Nevada',
+    'nh': 'New Hampshire', 'nj': 'New Jersey', 'nm': 'New Mexico', 'ny': 'New York',
+    'nc': 'North Carolina', 'nd': 'North Dakota', 'oh': 'Ohio', 'ok': 'Oklahoma',
+    'or': 'Oregon', 'pa': 'Pennsylvania', 'ri': 'Rhode Island',
+    'sc': 'South Carolina', 'sd': 'South Dakota', 'tn': 'Tennessee', 'tx': 'Texas',
+    'ut': 'Utah', 'vt': 'Vermont', 'va': 'Virginia', 'wa': 'Washington',
+    'wv': 'West Virginia', 'wi': 'Wisconsin', 'wy': 'Wyoming',
+    'cuba': 'Multiple States - Cuba', 'mexico city': 'Distrito Federal',
+}
+
+
+def _resolve_sanborn_s3_state(raw_state: str) -> str:
+    cleaned = re.sub(r'\s+', ' ', (raw_state or '').strip())
+    if not cleaned:
+        raise ValueError('Provide --state (e.g., "Pennsylvania", "PA", "New York") or pass --list-states')
+    low = cleaned.lower().replace('.', '')
+    if low in SANBORN_STATE_ALIASES:
+        return SANBORN_STATE_ALIASES[low]
+    for st in SANBORN_S3_STATES:
+        if st.lower() == low:
+            return st
+    raise ValueError(
+        f'Unknown Sanborn S3 state/region "{raw_state}". Run `sanborn-s3 --list-states` to view all 59 folders.'
+    )
+
+
+def _check_loc_breaker() -> tuple[bool, int, dict]:
+    try:
+        with open(LOC_BREAKER_FILE, 'r', encoding='utf-8') as f:
+            st = json.load(f)
+            if isinstance(st, dict):
+                until = float(st.get('open_until_epoch') or 0)
+                now = time.time()
+                if until > now:
+                    return True, int(until - now), st
+                return False, 0, st
+    except (OSError, json.JSONDecodeError):
+        pass
+    return False, 0, {}
+
+
+def _trip_loc_breaker(http_code: int, reason: str) -> None:
+    payload = {
+        'host': 'www.loc.gov',
+        'tripped_at_epoch': int(time.time()),
+        'open_until_epoch': int(time.time()) + LOC_BREAKER_COOLDOWN_SEC,
+        'cooldown_seconds': LOC_BREAKER_COOLDOWN_SEC,
+        'http_code': http_code,
+        'reason': reason[:300],
+    }
+    try:
+        with open(LOC_BREAKER_FILE, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, indent=2)
+    except OSError:
+        pass
+
+
+def _loc_polite_get_json(url: str, loc_user_agent: str = '', timeout: int = 35) -> dict:
+    """Rate-limited (<= 1 req/5s) www.loc.gov fetcher with shared 1-hr 403/429 circuit breaker."""
+    is_open, rem, st = _check_loc_breaker()
+    if is_open:
+        raise RuntimeError(
+            f'LOC_CIRCUIT_BREAKER_OPEN ({rem}s remaining after HTTP {st.get("http_code")}). '
+            'Use ZERO-CLOUDFLARE `sanborn-s3` (AWS Open Data S3) immediately instead — or obtain an official '
+            'free allowlisted LOC_USER_AGENT via `newspaper_mining_cli.py loc-access-guide` (ask.loc.gov/dataservices).'
+        )
+
+    with open(LOC_LOCK_FILE, 'a+', encoding='utf-8') as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            lf.seek(0)
+            raw = lf.read().strip()
+            last_ts = float(raw) if raw else 0.0
+            now = time.monotonic()
+            if last_ts > now:
+                last_ts = 0.0
+            wait = LOC_MIN_INTERVAL - (now - last_ts)
+            if wait > 0:
+                time.sleep(wait)
+            lf.seek(0)
+            lf.truncate()
+            lf.write(f'{time.monotonic():.6f}')
+            lf.flush()
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+    ua = (loc_user_agent or os.environ.get('LOC_USER_AGENT') or '').strip() or USER_AGENT
+    req = urllib_request.Request(url, headers={'User-Agent': ua, 'Accept': 'application/json'})
+    try:
+        with urllib_request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode('utf-8', errors='replace'))
+    except urllib_error.HTTPError as e:
+        if e.code in (403, 429):
+            _trip_loc_breaker(e.code, str(e.reason))
+            raise RuntimeError(
+                f'HTTP {e.code} from www.loc.gov (shared 1-hour circuit breaker TRIPPED). '
+                'Switch to ZERO-CLOUDFLARE `sanborn-s3 --state ... --city ...` (AWS Open Data S3 — 50,600 Sanborn maps, '
+                '440k JPEGs, no Cloudflare!), or request a free official LOC_USER_AGENT from ask.loc.gov/dataservices.'
+            ) from e
+        raise RuntimeError(f'HTTP {e.code} from www.loc.gov: {e.reason}') from e
+
+
+def _s3_get_bytes(url: str, timeout: int = 45) -> bytes:
+    req = urllib_request.Request(url, headers={'User-Agent': USER_AGENT})
+    with urllib_request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _load_sanborn_state_csv(state_name: str, refresh_cache: bool = False) -> tuple[list[dict], str, bool]:
+    os.makedirs(SANBORN_S3_CACHE_DIR, exist_ok=True)
+    slug = re.sub(r'[^A-Za-z0-9]+', '_', state_name).strip('_').lower()
+    cache_path = os.path.join(SANBORN_S3_CACHE_DIR, f'{slug}_metadata.csv')
+    csv_url = f'{SANBORN_S3_BUCKET}/maps-by-state/{urllib_parse.quote(state_name)}/metadata.csv'
+
+    from_cache = False
+    if (
+        not refresh_cache
+        and os.path.isfile(cache_path)
+        and os.path.getsize(cache_path) > 100
+        and (time.time() - os.path.getmtime(cache_path)) < 86400
+    ):
+        with open(cache_path, 'r', encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        from_cache = True
+    else:
+        raw = _s3_get_bytes(csv_url, timeout=60)
+        text = raw.decode('utf-8', errors='replace')
+        with open(cache_path, 'w', encoding='utf-8') as f:
+            f.write(text)
+
+    reader = csv.DictReader(io.StringIO(text))
+    return list(reader), csv_url, from_cache
+
+
+def _list_sanborn_s3_sheets(state_name: str, sanborn_id: str) -> list[dict]:
+    clean_id = re.sub(r'[^A-Za-z0-9_-]', '', sanborn_id.strip().rstrip('/').split('/')[-1])
+    if not clean_id:
+        raise ValueError(f'Invalid Sanborn volume ID: {sanborn_id}')
+    prefix = f'maps-by-state/{state_name}/data/{clean_id}_'
+    ns = {'s3': 'http://s3.amazonaws.com/doc/2006-03-01/'}
+    sheets: list[dict] = []
+    token: str | None = None
+    while True:
+        params: dict[str, str] = {
+            'list-type': '2',
+            'prefix': prefix,
+            'max-keys': '1000',
+        }
+        if token:
+            params['continuation-token'] = token
+        list_url = f'{SANBORN_S3_BUCKET}/?' + urllib_parse.urlencode(params)
+        xml_bytes = _s3_get_bytes(list_url, timeout=30)
+        root = ET.fromstring(xml_bytes.decode('utf-8', errors='replace'))
+        for item in root.findall('s3:Contents', ns):
+            key_el = item.find('s3:Key', ns)
+            size_el = item.find('s3:Size', ns)
+            if key_el is None or not key_el.text:
+                continue
+            key = key_el.text
+            fname = key.split('/')[-1]
+            m_num = re.search(r'_(\d+)\.[A-Za-z0-9]+$', fname)
+            sheet_num = int(m_num.group(1)) if m_num else 999999
+            sheets.append({
+                'sheet_number': sheet_num if sheet_num != 999999 else None,
+                'filename': fname,
+                's3_key': key,
+                'size_bytes': int(size_el.text) if (size_el is not None and size_el.text) else None,
+                'url': f'{SANBORN_S3_BUCKET}/' + '/'.join(urllib_parse.quote(seg) for seg in key.split('/')),
+            })
+        trunc = root.find('s3:IsTruncated', ns)
+        if trunc is not None and trunc.text == 'true':
+            nxt = root.find('s3:NextContinuationToken', ns)
+            token = nxt.text if nxt is not None else None
+            if not token:
+                break
+        else:
+            break
+    sheets.sort(key=lambda s: (s['sheet_number'] if s['sheet_number'] is not None else 999999, s['filename']))
+    return sheets
+
+
+def cmd_sanborn_s3(args: argparse.Namespace) -> dict:
+    """Query Library of Congress Sanborn Maps via ZERO-CLOUDFLARE AWS Open Data S3."""
+    if args.list_states:
+        return {
+            'archive': 'Library of Congress Sanborn Maps — AWS Open Data S3 (Zero Cloudflare)',
+            'bucket': SANBORN_S3_BUCKET,
+            'status': 'VERIFIED_HTTP_200_S3',
+            'state_folder_count': len(SANBORN_S3_STATES),
+            'states': SANBORN_S3_STATES,
+        }
+
+    state_name = _resolve_sanborn_s3_state(args.state)
+
+    if args.list_sheets:
+        sheets = _list_sanborn_s3_sheets(state_name, args.list_sheets)
+        downloaded: list[dict] = []
+        if args.download_dir and sheets:
+            dl_dir = os.path.abspath(args.download_dir)
+            os.makedirs(dl_dir, exist_ok=True)
+            max_dl = min(max(args.max_sheets, 1), 25)
+            for sh in sheets[:max_dl]:
+                raw = _s3_get_bytes(sh['url'], timeout=45)
+                if not raw.startswith(b'\xff\xd8\xff'):
+                    raise RuntimeError(
+                        f'Magic-byte firewall rejected {sh["filename"]}: expected JPEG (FF D8 FF), '
+                        f'got {raw[:16]!r}'
+                    )
+                out_file = os.path.join(dl_dir, sh['filename'])
+                with open(out_file, 'wb') as fh:
+                    fh.write(raw)
+                downloaded.append({
+                    'sheet_number': sh['sheet_number'],
+                    'filename': sh['filename'],
+                    'local_path': out_file,
+                    'size_bytes': len(raw),
+                    'sha256': hashlib.sha256(raw).hexdigest(),
+                    'magic_verified': 'image/jpeg (FF D8 FF)',
+                })
+        return {
+            'archive': 'Library of Congress Sanborn Maps — AWS Open Data S3 (Zero Cloudflare)',
+            'status': 'VERIFIED_HTTP_200_S3',
+            'state': state_name,
+            'sanborn_id': args.list_sheets.strip(),
+            'sheet_count': len(sheets),
+            'sheets': sheets,
+            'downloaded_count': len(downloaded),
+            'downloaded_files': downloaded,
+            'archaeology_guidance': [
+                'Sheet 1 (*_1.jpg) is almost always the Key / Index Map showing street names, ward lines, and sheet numbers.',
+                'Download Sheet 1 first to locate the exact sheet number for your ancestor street address before downloading additional sheets.',
+            ],
+        }
+
+    rows, csv_url, from_cache = _load_sanborn_state_csv(state_name, refresh_cache=args.refresh_cache)
+    city_q = (args.city or '').strip().lower()
+    county_q = (args.county or '').strip().lower()
+    kw_q = (args.query or '').strip().lower()
+    y_from = args.year_from
+    y_to = args.year_to
+    limit = min(max(args.limit, 1), 100)
+    quoted_state = urllib_parse.quote(state_name)
+
+    matches: list[dict] = []
+    total_matched = 0
+    for row in rows:
+        digitized = (row.get('Digitized') or '').strip().lower() == 'true'
+        if args.digitized_only and not digitized:
+            continue
+        city_blob = ' '.join([
+            row.get('City_text') or '',
+            row.get('Location_Short_name') or '',
+            row.get('Location_secondary_text') or '',
+            row.get('Title') or '',
+        ]).lower()
+        if city_q and city_q not in city_blob:
+            continue
+        county_blob = ' '.join([
+            row.get('County_text') or '',
+            row.get('Location_County') or '',
+            row.get('Location_text') or '',
+        ]).lower()
+        if county_q and county_q not in county_blob:
+            continue
+        if kw_q:
+            full_blob = ' '.join([
+                row.get('Title') or '',
+                row.get('Location_text') or '',
+                row.get('Notes') or '',
+                row.get('Location_secondary_text') or '',
+            ]).lower()
+            if kw_q not in full_blob:
+                continue
+        date_str = (row.get('Date') or '').strip()
+        m_yr = re.search(r'(\d{4})', date_str)
+        year_int = int(m_yr.group(1)) if m_yr else None
+        if y_from is not None and (year_int is None or year_int < y_from):
+            continue
+        if y_to is not None and (year_int is None or year_int > y_to):
+            continue
+
+        total_matched += 1
+        if len(matches) < limit:
+            item_url = (row.get('Id') or '').strip()
+            m_sid = re.search(r'/(sanborn[A-Za-z0-9_-]+)/?$', item_url)
+            sanborn_id = m_sid.group(1) if m_sid else item_url.rstrip('/').split('/')[-1]
+            num_files_raw = (row.get('Number_of_files') or '').strip()
+            try:
+                num_files = int(float(num_files_raw)) if num_files_raw else None
+            except ValueError:
+                num_files = None
+            matches.append({
+                'sanborn_id': sanborn_id,
+                'title': (row.get('Title') or '').strip(),
+                'date': date_str,
+                'year': year_int,
+                'city': (row.get('City_text') or row.get('Location_Short_name') or '').strip(),
+                'county': (row.get('County_text') or row.get('Location_County') or '').strip(),
+                'state': state_name,
+                'secondary_places': (row.get('Location_secondary_text') or '').strip(),
+                'digitized': digitized,
+                'sheet_count': num_files,
+                'notes': (row.get('Notes') or '').strip(),
+                'latitude': (row.get('Location_Latitude') or '').strip(),
+                'longitude': (row.get('Location_Longitude') or '').strip(),
+                'loc_item_url': item_url,
+                's3_sheet_1_url': (
+                    f'{SANBORN_S3_BUCKET}/maps-by-state/{quoted_state}/data/{sanborn_id}_1.jpg'
+                    if (digitized and sanborn_id) else ''
+                ),
+                'list_sheets_command': f'sanborn-s3 --state "{state_name}" --list-sheets {sanborn_id}',
+            })
+
+    return {
+        'archive': 'Library of Congress Sanborn Fire Insurance Maps — AWS Open Data S3 (Zero Cloudflare)',
+        'status': 'VERIFIED_HTTP_200_S3',
+        'state': state_name,
+        'metadata_csv_url': csv_url,
+        'loaded_from_24h_cache': from_cache,
+        'state_total_volumes': len(rows),
+        'total_matched': total_matched,
+        'returned': len(matches),
+        'results': matches,
+        'archaeology_guidance': [
+            'ZERO Cloudflare / zero rate-limit friction: all 50,600 Sanborn volumes and ~440,000 sheet JPEGs are served directly from AWS Open Data S3.',
+            'Run `sanborn-s3 --state "<State>" --list-sheets <sanborn_id> --download-dir /tmp/sanborn --max-sheets 1` to pull the Sheet 1 Key/Index map first.',
+            'Compare overlapping years (e.g. 1895 vs 1916 vs 1922) to catch street renumberings, renamed alleys, and tenement/factory footprints.',
+        ],
+    }
 
 
 def cmd_sanborn_maps(args: argparse.Namespace) -> dict:
@@ -147,7 +516,7 @@ def cmd_sanborn_maps(args: argparse.Namespace) -> dict:
         'c': str(limit),
     }
     url = 'https://www.loc.gov/collections/sanborn-maps/?' + urllib_parse.urlencode(params)
-    raw = rate_limited_get_json(url, timeout=35)
+    raw = _loc_polite_get_json(url, loc_user_agent=getattr(args, 'loc_user_agent', ''), timeout=35)
     if not isinstance(raw, dict):
         raise RuntimeError('Unexpected non-object JSON from Library of Congress Sanborn API')
 
@@ -175,7 +544,7 @@ def cmd_sanborn_maps(args: argparse.Namespace) -> dict:
 
     pagination = raw.get('pagination') or {}
     return {
-        'archive': 'Library of Congress — Sanborn Fire Insurance Maps (1867–1970)',
+        'archive': 'Library of Congress — Sanborn Fire Insurance Maps (1867–1970, www.loc.gov JSON API)',
         'status': 'VERIFIED (HTTP 200 JSON API)',
         'query_url': url,
         'query': q,
@@ -183,6 +552,7 @@ def cmd_sanborn_maps(args: argparse.Namespace) -> dict:
         'returned': len(results),
         'results': results,
         'archaeology_guidance': [
+            'Tip: For instant zero-Cloudflare Sanborn search & direct JPEG downloads, prefer `sanborn-s3` (AWS Open Data S3).',
             'Sheet 1 of each multi-sheet Sanborn volume is the Key/Index Map showing street names, ward boundaries, and sheet numbers.',
             'Compare overlapping years (e.g., 1895 vs. 1916 vs. 1922) to catch street renumberings and renamed alleys.',
             'Inspect lot markings: D (dwelling), S (store), T (tenement), F (flats), brick (pink/red) vs. frame (yellow) construction, and adjacent factories/churches where boarders worked or worshipped.',
@@ -1459,17 +1829,38 @@ def main() -> None:
     )
     sub = parser.add_subparsers(dest='command', required=True)
 
-    # 1. sanborn-maps (LIVE HTTP 200)
+    # 1a. sanborn-s3 (LIVE HTTP 200 — ZERO CLOUDFLARE AWS Open Data S3)
+    p_s3 = sub.add_parser(
+        'sanborn-s3',
+        help='ZERO-CLOUDFLARE Library of Congress Sanborn Maps via AWS Open Data S3 (50,600 maps, 440k JPEGs)',
+    )
+    p_s3.add_argument('--list-states', action='store_true', help='List all 59 available S3 state/region folders and exit')
+    p_s3.add_argument('--state', default='', help='US state/region name or 2-letter postal code (e.g. "Pennsylvania", "PA", "New York")')
+    p_s3.add_argument('--city', default='', help='Filter by city or secondary place name (e.g. "Philadelphia", "Albion")')
+    p_s3.add_argument('--county', default='', help='Filter by county name (e.g. "Erie", "Allegheny")')
+    p_s3.add_argument('--query', default='', help='Optional keyword filter across title, notes, and location fields')
+    p_s3.add_argument('--year-from', type=int, default=None, help='Earliest map year (YYYY)')
+    p_s3.add_argument('--year-to', type=int, default=None, help='Latest map year (YYYY)')
+    p_s3.add_argument('--digitized-only', action='store_true', help='Only return volumes with digitized JPEG sheets on S3')
+    p_s3.add_argument('--list-sheets', default='', help='List all JPEG sheets for a Sanborn volume ID (e.g. sanborn07490_001)')
+    p_s3.add_argument('--download-dir', default='', help='Optional folder to download magic-byte-verified sheet JPEGs (use with --list-sheets)')
+    p_s3.add_argument('--max-sheets', type=int, default=3, help='Max sheets to download into --download-dir (1-25, default 3)')
+    p_s3.add_argument('--refresh-cache', action='store_true', help='Bypass 24h /tmp/sanborn_s3_cache CSV cache')
+    p_s3.add_argument('--limit', type=int, default=20, help='Maximum volumes to return (1-100, default 20)')
+    p_s3.add_argument('--output', default='', help='Optional UTF-8 JSON output file path (defaults to stdout)')
+
+    # 1b. sanborn-maps (LIVE HTTP 200 — www.loc.gov JSON API w/ LOC_USER_AGENT + 5s pacing + 1-hr breaker)
     p_san = sub.add_parser(
         'sanborn-maps',
-        help='Query Library of Congress Sanborn Fire Insurance Maps (1867-1970) JSON API',
+        help='Query Library of Congress Sanborn Maps www.loc.gov JSON API (honors LOC_USER_AGENT env var; prefer sanborn-s3 to avoid Cloudflare)',
     )
     p_san.add_argument('--city', default='', help='City name (e.g. "Philadelphia", "Chicago")')
     p_san.add_argument('--state', default='', help='State name (e.g. "Pennsylvania", "Illinois")')
     p_san.add_argument('--year', type=int, default=None, help='Map edition year (e.g. 1916)')
     p_san.add_argument('--query', default='', help='Optional extra keywords or county')
     p_san.add_argument('--limit', type=int, default=10, help='Maximum volumes to return (1-50)')
-    p_san.add_argument('--output', required=True, help='Output UTF-8 JSON file path')
+    p_san.add_argument('--loc-user-agent', default='', help='Optional override (prefer LOC_USER_AGENT env var so secret token stays out of shell history)')
+    p_san.add_argument('--output', default='', help='Optional UTF-8 JSON output file path (defaults to stdout)')
 
     # 2. ia-directories (LIVE HTTP 200)
     p_ia = sub.add_parser(
@@ -1591,7 +1982,9 @@ def main() -> None:
 
     args = parser.parse_args()
     try:
-        if args.command == 'sanborn-maps':
+        if args.command == 'sanborn-s3':
+            data = cmd_sanborn_s3(args)
+        elif args.command == 'sanborn-maps':
             data = cmd_sanborn_maps(args)
         elif args.command == 'ia-directories':
             data = cmd_ia_directories(args)

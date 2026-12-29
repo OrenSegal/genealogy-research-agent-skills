@@ -8,10 +8,12 @@
 # ///
 """Stdlib-only CLI for Nordic & Scandinavian genealogy research.
 
-Live HTTP-200 verified API subcommands:
-  nb-no           Search National Library of Norway (api.nb.no) for digitized bygdebøker, newspapers & books
-  riksarkivet-se  Search Swedish National Archives (data.riksarkivet.se CC0 Open Search API)
-  libris-se       Search National Library of Sweden LIBRIS (libris.kb.se) for släktböcker & parish histories
+Live HTTP-200 verified API subcommands (100% FREE, zero paywall, zero API key):
+  digitalarkivet-no Search National Archives of Norway (Digitalarkivet) censuses 1801-1920, church books & emigration lists
+  nb-no             Search National Library of Norway (api.nb.no) for digitized bygdebøker, newspapers & books
+  riksarkivet-se    Search Swedish National Archives (data.riksarkivet.se CC0 Open Search API)
+  libris-se         Search National Library of Sweden LIBRIS (libris.kb.se) for släktböcker & parish histories
+  ksamsok-se        Search Swedish National Heritage Board K-samsök (churches, gravestones, portraits, museums)
 
 Deterministic forensic subcommands:
   nordic-name-shift  Generate exact patronymic/matronymic shifts, orthographic/US variants & naming warnings
@@ -20,6 +22,7 @@ Deterministic forensic subcommands:
 
 import argparse
 import fcntl
+import html as html_lib
 import json
 import os
 import re
@@ -35,10 +38,11 @@ USER_AGENT = "NordicGenealogySkill/1.0 (+https://github.com/ItIsCuthNotCup/genea
 NB_ITEMS_URL = "https://api.nb.no/catalog/v1/items"
 RIKSARKIVET_BASE = "https://data.riksarkivet.se/api/records"
 LIBRIS_XSEARCH_URL = "https://libris.kb.se/xsearch"
+DIGITALARKIVET_SEARCH_URL = "https://www.digitalarkivet.no/en/search/persons/advanced"
 
 
-def rate_limited_get_json(url: str, timeout: int = 25, retries: int = 3) -> dict:
-    """Fetch JSON with cross-process 1 req/s file-locked rate limiting."""
+def rate_limited_get_text(url: str, accept: str = "application/json", timeout: int = 25, retries: int = 3) -> str:
+    """Fetch UTF-8 text/JSON with cross-process 1 req/s file-locked rate limiting."""
     last_err: Exception | None = None
     for attempt in range(retries):
         with open(LOCK_FILE, "a+", encoding="utf-8") as lf:
@@ -64,13 +68,12 @@ def rate_limited_get_json(url: str, timeout: int = 25, retries: int = 3) -> dict
             url,
             headers={
                 "User-Agent": USER_AGENT,
-                "Accept": "application/json",
+                "Accept": accept,
             },
         )
         try:
             with urllib_request.urlopen(req, timeout=timeout) as resp:
-                body = resp.read().decode("utf-8", errors="replace")
-                return json.loads(body)
+                return resp.read().decode("utf-8", errors="replace")
         except urllib_error.HTTPError as exc:
             last_err = exc
             if exc.code in (429, 500, 502, 503, 504) and attempt < retries - 1:
@@ -83,9 +86,16 @@ def rate_limited_get_json(url: str, timeout: int = 25, retries: int = 3) -> dict
                 time.sleep(2 ** attempt)
                 continue
             raise SystemExit(f"Network error for {url}: {exc.reason}")
-        except json.JSONDecodeError as exc:
-            raise SystemExit(f"Invalid JSON returned by {url}: {exc}")
     raise SystemExit(f"Request failed for {url}: {last_err}")
+
+
+def rate_limited_get_json(url: str, timeout: int = 25, retries: int = 3) -> dict:
+    """Fetch JSON with cross-process 1 req/s file-locked rate limiting."""
+    body = rate_limited_get_text(url, accept="application/json", timeout=timeout, retries=retries)
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Invalid JSON returned by {url}: {exc}")
 
 
 def cmd_nb_no(args: argparse.Namespace) -> dict:
@@ -866,6 +876,99 @@ def cmd_ksamsok_se(args: argparse.Namespace) -> dict:
     }
 
 
+def _clean_html_text(snippet: str) -> str:
+    return re.sub(r"\s+", " ", html_lib.unescape(re.sub(r"<[^>]+>", " ", snippet or ""))).strip()
+
+
+def cmd_digitalarkivet_no(args: argparse.Namespace) -> dict:
+    """LIVE zero-key search of the National Archives of Norway (Digitalarkivet) person records."""
+    params: dict[str, str] = {}
+    if args.first_name.strip():
+        params["firstname"] = args.first_name.strip()
+    if args.last_name.strip():
+        params["lastname"] = args.last_name.strip()
+    if args.birth_year_from.strip():
+        params["birth_year_from"] = args.birth_year_from.strip()
+    if args.birth_year_to.strip():
+        params["birth_year_to"] = args.birth_year_to.strip()
+    if args.birth_place.strip():
+        params["birth_place"] = args.birth_place.strip()
+    if args.residence.strip():
+        params["residence"] = args.residence.strip()
+    if not params:
+        raise SystemExit("Provide at least one of --first-name, --last-name, --birth-place, or --residence.")
+
+    lim = max(1, min(int(args.limit), 50))
+    url = f"{DIGITALARKIVET_SEARCH_URL}?{urllib_parse.urlencode(params)}"
+    body = rate_limited_get_text(url, accept="text/html,application/xhtml+xml", timeout=25)
+
+    total_hits: int | None = None
+    m_hits = re.search(r'hits="(\d+)"', body)
+    if m_hits:
+        total_hits = int(m_hits.group(1))
+
+    units = body.split('<div class="unit"')[1:]
+    records = []
+    for raw_u in units[:lim]:
+        # Bound each unit cleanly before the next major list sibling
+        chunk = raw_u.split('<div class="unit"', 1)[0]
+        m_link = re.search(r'<div class="name">.*?<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', chunk, re.S)
+        person_url = m_link.group(1).strip() if m_link else ""
+        if person_url.startswith("/"):
+            person_url = "https://www.digitalarkivet.no" + person_url
+        name_html = m_link.group(2) if m_link else ""
+        born_m = re.search(r'<div class="born">(.*?)</div>', name_html, re.S)
+        born_txt = _clean_html_text(born_m.group(1)).strip("()") if born_m else ""
+        name_only = _clean_html_text(re.sub(r'<div class="born">.*?</div>', "", name_html, flags=re.S))
+
+        m_gen = re.search(r'<span class="sr-only">\s*\(([^)]+)\)\s*</span>', chunk)
+        gender = m_gen.group(1).strip() if m_gen else None
+
+        def _div_val(cls_name: str, strip_prefix: str) -> str:
+            mm = re.search(rf'<div class="{cls_name}">(.*?)</div>', chunk, re.S)
+            if not mm:
+                return ""
+            val = _clean_html_text(mm.group(1))
+            return re.sub(rf"^{re.escape(strip_prefix)}\s*", "", val, flags=re.I).strip()
+
+        domicile = _div_val("place", "Domicile:")
+        event_date = _div_val("action", "H:")
+        position_status = _div_val("stilling-stand", "Pos./Status:")
+        role = _div_val("role", "Role:")
+
+        m_src = re.search(r'<div class="source">.*?<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', chunk, re.S)
+        src_url = m_src.group(1).strip() if m_src else None
+        if src_url and src_url.startswith("/"):
+            src_url = "https://www.digitalarkivet.no" + src_url
+        src_title = _clean_html_text(m_src.group(2)) if m_src else None
+
+        if name_only or person_url:
+            records.append({
+                "name": name_only,
+                "born": born_txt or None,
+                "gender": gender,
+                "domicile": domicile or None,
+                "event_date": event_date or None,
+                "position_status": position_status or None,
+                "role": role or None,
+                "source_title": src_title,
+                "source_url": src_url,
+                "person_url": person_url or None,
+                "evidence_note": "Official National Archives of Norway (Arkivverket / Digitalarkivet) transcribed index — follow person_url/source_url to inspect the FREE original scanned church book or census sheet!",
+            })
+
+    return {
+        "tool": "digitalarkivet-no",
+        "status": "LIVE_API_VERIFIED",
+        "cost": "$0 — 100% Free Official National Archives of Norway (Arkivverket / Digitalarkivet)",
+        "search_url": url,
+        "query_params": params,
+        "total_hits": total_hits if total_hits is not None else len(records),
+        "returned": len(records),
+        "records": records,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Nordic & Scandinavian genealogy helper CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -909,7 +1012,18 @@ def main() -> None:
     p_ks.add_argument("--limit", type=int, default=10, help="Max results (1-50, default 10)")
     p_ks.add_argument("--output", required=True, help="Output JSON path")
 
-    # 5. nordic-name-shift (deterministic)
+    # 5. digitalarkivet-no (live HTTP-200 National Archives of Norway)
+    p_da = sub.add_parser("digitalarkivet-no", help="LIVE search National Archives of Norway (Digitalarkivet) censuses 1801-1920, church registers & emigration protocols")
+    p_da.add_argument("--first-name", default="", help="Given name (e.g., Ole, Anne)")
+    p_da.add_argument("--last-name", default="", help="Patronymic or farm surname (e.g., Olsen, Solberg)")
+    p_da.add_argument("--birth-year-from", default="", help="Optional start birth year YYYY")
+    p_da.add_argument("--birth-year-to", default="", help="Optional end birth year YYYY")
+    p_da.add_argument("--birth-place", default="", help="Optional birth parish/municipality")
+    p_da.add_argument("--residence", default="", help="Optional farm/domicile/parish")
+    p_da.add_argument("--limit", type=int, default=10, help="Max records to return (1-50, default 10)")
+    p_da.add_argument("--output", default="", help="Optional output JSON path (stdout if omitted)")
+
+    # 6. nordic-name-shift (deterministic)
     p_ns = sub.add_parser("nordic-name-shift", help="Generate patronymics, orthographic/US variants & naming warnings")
     p_ns.add_argument("--father-given", required=True, help="Father's given name (e.g., Anders, Ole, Jón)")
     p_ns.add_argument("--mother-given", default="", help="Optional mother's given name")
@@ -918,7 +1032,7 @@ def main() -> None:
     p_ns.add_argument("--country", required=True, choices=["sweden", "norway", "denmark", "finland", "iceland"])
     p_ns.add_argument("--output", required=True, help="Output JSON path")
 
-    # 6. route-nordic (deterministic)
+    # 7. route-nordic (deterministic)
     p_rt = sub.add_parser("route-nordic", help="Route primary archives & traps for Nordic countries")
     p_rt.add_argument("--country", required=True, choices=["sweden", "norway", "denmark", "finland", "iceland", "all"])
     p_rt.add_argument("--era", default="all", choices=["all", "pre-1800", "1800-1900", "1900-present", "emigration"])
@@ -930,10 +1044,14 @@ def main() -> None:
         "riksarkivet-se": cmd_riksarkivet_se,
         "libris-se": cmd_libris_se,
         "ksamsok-se": cmd_ksamsok_se,
+        "digitalarkivet-no": cmd_digitalarkivet_no,
         "nordic-name-shift": cmd_nordic_name_shift,
         "route-nordic": cmd_route_nordic,
     }
     result = handlers[args.cmd](args)
+    if not args.output:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     out_dir = os.path.dirname(os.path.abspath(args.output))
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)

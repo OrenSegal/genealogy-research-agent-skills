@@ -1289,11 +1289,110 @@ def cmd_fire_reconstruction_plan(args: argparse.Namespace) -> dict:
     }
 
 
+def cmd_va_master_and_wwi_ny(args: argparse.Namespace) -> dict:
+    """LIVE query Reclaim The Records US Veterans Affairs Master Index (7M+ veterans 1917-1940) & NY WWI National Guard Service Cards on Internet Archive."""
+    col_map = {
+        'va-master': 'collection:vamasterindex',
+        'ny-wwi-guard': 'collection:newyork_nationalguardservicewwi',
+        'both': '(collection:vamasterindex OR collection:newyork_nationalguardservicewwi)',
+    }
+    clauses = [col_map[args.collection], 'NOT mediatype:collection']
+    if args.surname.strip():
+        sn = args.surname.strip()
+        clauses.append(f'({sn} OR title:"{sn[:3]}")')
+    if args.query.strip():
+        clauses.append(f'({args.query.strip()})')
+
+    ia_q = ' AND '.join(clauses)
+    lim = max(1, min(int(args.limit), 50))
+    params = urllib_parse.urlencode({
+        'q': ia_q,
+        'fl[]': ['identifier', 'title', 'date', 'collection'],
+        'rows': str(lim),
+        'output': 'json',
+    }, doseq=True)
+    url = f'https://archive.org/advancedsearch.php?{params}'
+    payload = rate_limited_get_json(url, timeout=25)
+    resp = payload.get('response') or {}
+    docs = resp.get('docs') or []
+    records = []
+    for d in docs[:lim]:
+        ident = d.get('identifier') or ''
+        records.append({
+            'identifier': ident,
+            'title': d.get('title'),
+            'date': d.get('date'),
+            'collections': d.get('collection') or [],
+            'details_url': f'https://archive.org/details/{ident}',
+            'download_index_url': f'https://archive.org/download/{ident}',
+        })
+    return {
+        'tool': 'va-master-and-wwi-ny',
+        'status': 'LIVE_API_VERIFIED',
+        'archive': 'Reclaim The Records / Internet Archive — US VA Master Index (1917-1940) & NY WWI National Guard Service Cards',
+        'api_endpoint': url,
+        'ia_query': ia_q,
+        'total_matching_reels': resp.get('numFound', len(records)),
+        'returned_count': len(records),
+        'records': records,
+        'note': (
+            'Free public-domain alternative to Fold3 for WWI/interwar US veterans! The VA Master Index (7M+ cards) survived the 1973 St. Louis NPRC fire and lists exact enlistment/discharge dates, birth/death dates, service number, and VA claim number (C-file / XC-file)!'
+        ),
+    }
+
+
+STATE_MILITARY_SOURCES = {
+    'ga-pensions': ('https://vault.georgiaarchives.org', 'TestApps', 'Georgia Confederate Pension Applications'),
+    'ga-pension-supplements': ('https://vault.georgiaarchives.org', 'pension', 'Georgia Confederate Pension Supplements'),
+    'ga-muster': ('https://vault.georgiaarchives.org', 'cmr', 'Georgia Confederate Muster Rolls'),
+    'ga-oaths': ('https://vault.georgiaarchives.org', 'confed', 'Georgia Confederate Enlistment Oaths & Discharges'),
+    'al-military': ('https://digital.archives.alabama.gov', 'p17217coll16', 'Alabama Active Military Service Reports'),
+    'al-cw-newspapers': ('https://digital.archives.alabama.gov', 'cwnp', 'Alabama Civil War & Reconstruction Newspapers'),
+}
+
+
+def cmd_state_military_archives(args: argparse.Namespace) -> dict:
+    """LIVE query Georgia & Alabama State Archives CONTENTdm military pensions, muster rolls & service reports with IIIF scan URLs."""
+    host, alias, label = STATE_MILITARY_SOURCES[args.source]
+    lim = max(1, min(int(args.limit), 50))
+    dm_q = f'dmQuery/{alias}/CISOSEARCHALL^{args.query.strip()}^all^and/title!date!county!subjec/title/{lim}/1/0/0/0/0/json'
+    url = f'{host}/digital/bl/dmwebservices/index.php?q=' + urllib_parse.quote(dm_q, safe='/!^')
+    payload = rate_limited_get_json(url, timeout=25)
+    recs = []
+    for r in (payload.get('records') or [])[:lim]:
+        ptr = r.get('pointer')
+        if ptr is None:
+            continue
+        recs.append({
+            'pointer': ptr,
+            'title': r.get('title'),
+            'date': r.get('date') or None,
+            'county': r.get('county') or None,
+            'subject': r.get('subjec') or None,
+            'item_url': f'{host}/digital/collection/{alias}/id/{ptr}',
+            'iiif_image_url': f'{host}/digital/iiif/{alias}/{ptr}/full/full/0/default.jpg',
+        })
+    return {
+        'tool': 'state-military-archives',
+        'status': 'LIVE_API_VERIFIED',
+        'archive': label,
+        'api_endpoint': url,
+        'query': args.query,
+        'total_hits': (payload.get('pager') or {}).get('total', len(recs)),
+        'returned_count': len(recs),
+        'records': recs,
+        'note': 'Official state archive military records & IIIF high-resolution scans served free without Fold3 paywall.',
+    }
+
+
 # ---------------------------------------------------------------------------
 # Output & CLI Entrypoint
 # ---------------------------------------------------------------------------
 
 def write_output(data: dict, output_path: str) -> None:
+    if not output_path:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return
     parent = os.path.dirname(os.path.abspath(output_path))
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -1390,6 +1489,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_fr.add_argument('--surname', default='', help='Optional surname (flags USAF 1947-1964 Hubbard-Z heavy fire-loss range)')
     p_fr.add_argument('--output', required=True, help='Output UTF-8 JSON file path')
 
+    # 7. va-master-and-wwi-ny (LIVE US VA Master Index 7M+ veterans + NY WWI National Guard Service Cards)
+    p_va = sub.add_parser(
+        'va-master-and-wwi-ny',
+        help='LIVE search FOIA US VA Master Index (1917-1940, survived 1973 fire!) & NY WWI National Guard Service Cards',
+    )
+    p_va.add_argument('--collection', default='both', choices=['both', 'va-master', 'ny-wwi-guard'])
+    p_va.add_argument('--surname', default='', help='Optional surname or surname prefix to locate alphabetical reel')
+    p_va.add_argument('--query', default='', help='Optional extra query keywords')
+    p_va.add_argument('--limit', type=int, default=12, help='Maximum reels/volumes (default: 12)')
+    p_va.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
+    # 8. state-military-archives (LIVE Georgia & Alabama State Archives military pensions/muster/reports + IIIF scans)
+    p_sm = sub.add_parser(
+        'state-military-archives',
+        help='LIVE search Georgia Confederate Pensions/Muster/Oaths & Alabama Military Service Reports with IIIF scan URLs',
+    )
+    p_sm.add_argument('--source', required=True, choices=list(STATE_MILITARY_SOURCES.keys()), help='State military archive collection')
+    p_sm.add_argument('--query', required=True, help='Soldier surname or keyword')
+    p_sm.add_argument('--limit', type=int, default=10, help='Maximum records (default: 10)')
+    p_sm.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
     return parser
 
 
@@ -1403,6 +1523,8 @@ def main() -> None:
         'wikidata-military': cmd_wikidata_military,
         'draft-eligibility': cmd_draft_eligibility,
         'fire-reconstruction-plan': cmd_fire_reconstruction_plan,
+        'va-master-and-wwi-ny': cmd_va_master_and_wwi_ny,
+        'state-military-archives': cmd_state_military_archives,
     }
     try:
         data = handlers[args.command](args)

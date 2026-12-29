@@ -8,7 +8,11 @@
 # ///
 """Historic Newspaper OCR & Obituary Mining CLI.
 
-Verified HTTP-200 live historic-newspaper APIs:
+Verified HTTP-200 live historic-newspaper APIs (100% FREE, zero paywall, zero API key):
+- Library of Congress Chronicling America (loc.gov — 20M+ US pages 1756-1963 + word-coord OCR + IIIF crops)
+- Open-ONI Free State Newspaper Archives (open-oni-news: Pennsylvania Newspaper Archive PSU,
+  Georgia Historic Newspapers GALILEO/UGA, Nebraska Newspapers UNL — full OCR text + PDF/JP2 links!)
+- Ohio Memory CONTENTdm (ohiomemory.org — 204 collections incl. 20+ historic Ohio newspapers + IIIF)
 - National Library of Norway Newspapers API (api.nb.no, filter=mediatype:aviser — 3.9M+ items)
 - Royal Library of the Netherlands Delpher SRU (jsru.kb.nl, x-collection=DDD_artikel — 100M+ articles)
 - Internet Archive Historic Newspapers & Periodicals (archive.org/advancedsearch.php)
@@ -22,7 +26,7 @@ Deterministic local forensic tools:
 - extract-obituary-clues: Extracts structured candidate clues from raw obituary/notice text
   tagged as CLUE_NEEDS_PRIMARY_VERIFICATION, flagging dateline and age traps.
 
-Stdlib-only, cross-process fcntl 1 req/s rate limit, structured UTF-8 JSON to --output.
+Stdlib-only, cross-process fcntl 1 req/s rate limit, structured UTF-8 JSON to --output or stdout.
 """
 
 import argparse
@@ -769,7 +773,475 @@ def extract_obituary_clues(text: str, publication_date: str = '') -> dict:
     }
 
 
+LOC_BREAKER_FILE = '/tmp/loc_gov_circuit_breaker.json'
+LOC_LOCK_FILE = '/tmp/loc_gov_5s_ratelimit.lock'
+LOC_MIN_INTERVAL = 5.0
+LOC_BREAKER_COOLDOWN_SEC = 3600
+
+
+def _mask_loc_ua(ua: str | None) -> str:
+    if not ua or not ua.strip():
+        return 'NOT_SET'
+    s = ua.strip()
+    if len(s) <= 8:
+        return '***REDACTED***'
+    return f'{s[:4]}...{s[-4:]} (len={len(s)}, REDACTED)'
+
+
+def _read_loc_breaker() -> dict:
+    try:
+        with open(LOC_BREAKER_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+            if isinstance(data, dict):
+                return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def _check_loc_breaker() -> tuple[bool, int, dict]:
+    state = _read_loc_breaker()
+    until = float(state.get('open_until_epoch') or 0)
+    now = time.time()
+    if until > now:
+        return True, int(until - now), state
+    return False, 0, state
+
+
+def _trip_loc_breaker(http_code: int, reason: str) -> None:
+    payload = {
+        'host': 'www.loc.gov',
+        'tripped_at_epoch': int(time.time()),
+        'open_until_epoch': int(time.time()) + LOC_BREAKER_COOLDOWN_SEC,
+        'cooldown_seconds': LOC_BREAKER_COOLDOWN_SEC,
+        'http_code': http_code,
+        'reason': reason[:300],
+    }
+    try:
+        with open(LOC_BREAKER_FILE, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, indent=2)
+    except OSError:
+        pass
+
+
+def _clear_loc_breaker() -> bool:
+    try:
+        if os.path.exists(LOC_BREAKER_FILE):
+            os.remove(LOC_BREAKER_FILE)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def _loc_polite_get_bytes(url: str, loc_user_agent: str = '', timeout: int = 40) -> bytes:
+    """Rate-limited (<= 1 req/5s) www.loc.gov fetcher with persistent 1-hour 403/429 circuit breaker."""
+    is_open, rem, st = _check_loc_breaker()
+    if is_open:
+        raise RuntimeError(
+            f'LOC_CIRCUIT_BREAKER_OPEN ({rem}s remaining after HTTP {st.get("http_code")}). '
+            'Respecting Library of Congress 1-hour cooldown! Run `loc-access-guide` to request an official '
+            'LOC_USER_AGENT allowlist token (ask.loc.gov/dataservices), use zero-Cloudflare `open-oni-news` / '
+            '`ohio-memory-news` / `ia-newspapers`, or pass `loc-access-guide --clear-breaker` after cooldown.'
+        )
+
+    with open(LOC_LOCK_FILE, 'a+', encoding='utf-8') as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            lf.seek(0)
+            raw = lf.read().strip()
+            last_ts = float(raw) if raw else 0.0
+            now = time.monotonic()
+            if last_ts > now:
+                last_ts = 0.0
+            wait = LOC_MIN_INTERVAL - (now - last_ts)
+            if wait > 0:
+                time.sleep(wait)
+            lf.seek(0)
+            lf.truncate()
+            lf.write(f'{time.monotonic():.6f}')
+            lf.flush()
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+    ua = (loc_user_agent or os.environ.get('LOC_USER_AGENT') or '').strip()
+    if not ua:
+        ua = 'GenealogyNewspaperMiningCLI/1.0 (+https://github.com/ItIsCuthNotCup/genealogy-agent-skills)'
+    req = urllib_request.Request(
+        url,
+        headers={
+            'User-Agent': ua,
+            'Accept': 'application/json, */*;q=0.8',
+        },
+    )
+    try:
+        with urllib_request.urlopen(req, timeout=timeout) as resp:
+            return resp.read()
+    except urllib_error.HTTPError as e:
+        if e.code in (403, 429):
+            _trip_loc_breaker(e.code, f'{e.reason}')
+            raise RuntimeError(
+                f'HTTP {e.code} from www.loc.gov (1-hour circuit breaker TRIPPED to respect LoC rate/WAF limits!). '
+                'To obtain an official free allowlisted User-Agent from Library of Congress Computational Data Services '
+                '(typically issued overnight), run `loc-access-guide` — or use zero-Cloudflare `open-oni-news` / '
+                '`ohio-memory-news` / `ia-newspapers` right now!'
+            ) from e
+        raise RuntimeError(f'HTTP {e.code} from www.loc.gov: {e.reason}') from e
+
+
+def build_loc_access_guide(clear_breaker: bool = False) -> dict:
+    """Official Library of Congress allowlist onboarding guide, .env status & zero-Cloudflare channel directory."""
+    cleared = _clear_loc_breaker() if clear_breaker else False
+    is_open, rem, st = _check_loc_breaker()
+    env_ua = (os.environ.get('LOC_USER_AGENT') or '').strip()
+    return {
+        'tool': 'loc-access-guide',
+        'status': 'DETERMINISTIC_VERIFIED',
+        'loc_user_agent_configured': bool(env_ua),
+        'loc_user_agent_redacted': _mask_loc_ua(env_ua),
+        'circuit_breaker': {
+            'cleared_now': cleared,
+            'is_open': is_open,
+            'remaining_seconds': rem,
+            'state_file': LOC_BREAKER_FILE,
+            'last_trip': st or None,
+        },
+        'pacing_and_safety_policy': {
+            'max_rate': '<= 1 request per 5 seconds (cross-process fcntl lock at /tmp/loc_gov_5s_ratelimit.lock)',
+            'circuit_breaker_cooldown': '3600 seconds (1 hour) automatically tripped on any HTTP 403 or 429 from www.loc.gov',
+            'secret_handling': 'Treat your issued LOC_USER_AGENT like a secret API key! Store ONLY in local git-ignored .env (chmod 600 .env) and NEVER commit or paste it in logs.',
+        },
+        'how_to_get_official_loc_api_access': {
+            'option_a_web_form': 'https://ask.loc.gov/dataservices -> select "loc.gov JSON/YAML API"',
+            'option_b_email': 'compdataservices@ask.loc.gov',
+            'typical_turnaround': 'Usually ~12 hours (overnight) for legitimate non-commercial genealogy/historical research.',
+            'copy_paste_request_template': (
+                'Private, non-commercial genealogy research using the loc.gov JSON API (?fo=json, incl. Chronicling America). '
+                'Automated requests from my connection get HTTP 403 (cf-mitigated: challenge). '
+                'Could you please issue an allowlisted User-Agent? Strictly rate-limited to <=1 req/5s with 403/429 circuit breakers. Thank you!'
+            ),
+            'env_setup': 'export LOC_USER_AGENT="you@example.com <issued-token-from-loc>"  # save in local .env only!',
+            'rate_limits_docs': 'https://www.loc.gov/apis/json-and-yaml/working-within-limits/',
+        },
+        'zero_cloudflare_channels_available_immediately': [
+            'newspaper_mining_cli.py open-oni-news (PA PSU, GA GALILEO, NE UNL — pure JSON + OCR + PDF/JP2, zero Cloudflare)',
+            'newspaper_mining_cli.py ohio-memory-news & ia-newspapers (Ohio Memory + Internet Archive, zero Cloudflare)',
+            'land_probate_cli.py sanborn-s3 (50,600 LoC Sanborn Fire Insurance Maps & 440k JPEGs directly from AWS Open Data S3 s3://loc-sanborn-maps, zero Cloudflare!)',
+            'open_archives_cli.py loc-sru (Official LoC MARC21 Catalog SRU API at lx2.loc.gov/sru/lcdb, zero Cloudflare!)',
+            'LC Labs Exploratory Data Packages (https://data.labs.loc.gov/packages/) & Harvard AmericanStories (Chronicling America 1774-1963 on HuggingFace, zero Cloudflare!)',
+        ],
+    }
+
+
+def search_loc_chronam(
+    query: str,
+    state: str = '',
+    year_min: str = '',
+    year_max: str = '',
+    limit: int = 8,
+    fetch_snippets: bool = True,
+    download_crops_dir: str = '',
+    max_downloads: int = 3,
+    loc_user_agent: str = '',
+) -> dict:
+    """LIVE search Library of Congress Chronicling America (20M+ US historic newspaper pages 1756-1963)
+    with LOC_USER_AGENT allowlist support, <=1 req/5s pacing, 403/429 circuit breaker,
+    word-coordinate OCR snippet reconstruction & pinpoint IIIF article-crop JPEG download."""
+    import hashlib
+
+    lim = max(1, min(int(limit), 25))
+    params: list[tuple[str, str]] = [
+        ('fo', 'json'),
+        ('c', str(lim)),
+        ('q', query.strip()),
+    ]
+    if state.strip():
+        params.append(('fa', f'location_state:{state.strip().lower()}'))
+    if year_min.strip() and year_max.strip():
+        params.append(('dates', f'{year_min.strip()}/{year_max.strip()}'))
+    elif year_min.strip():
+        params.append(('dates', f'{year_min.strip()}/1963'))
+    elif year_max.strip():
+        params.append(('dates', f'1756/{year_max.strip()}'))
+
+    url = 'https://www.loc.gov/collections/chronicling-america/?' + urllib_parse.urlencode(params)
+    payload = json.loads(_loc_polite_get_bytes(url, loc_user_agent=loc_user_agent, timeout=40).decode('utf-8', errors='replace'))
+    raw_results = payload.get('results') or []
+    total = (payload.get('pagination') or {}).get('of', len(raw_results))
+    needle_tokens = [tok.lower() for tok in re.findall(r'[A-Za-z0-9]{3,}', query)]
+
+    hits = []
+    downloaded = []
+    for r in raw_results[:lim]:
+        img_urls = r.get('image_url') or []
+        iiif_base = None
+        word_coords_url = None
+        for u in img_urls:
+            us = str(u)
+            if 'tile.loc.gov/image-services/iiif/' in us and iiif_base is None:
+                iiif_base = us.split('/full/')[0]
+            if 'word-coordinates-service' in us and word_coords_url is None:
+                word_coords_url = us
+
+        rec: dict = {
+            'title': r.get('title'),
+            'date': r.get('date'),
+            'states': r.get('location_state') or [],
+            'cities': r.get('location_city') or [],
+            'page_url': r.get('url'),
+            'iiif_base_url': iiif_base,
+            'full_page_iiif_url': f'{iiif_base}/full/1600,/0/default.jpg' if iiif_base else None,
+            'word_coordinates_url': word_coords_url,
+            'ocr_snippets': [],
+            'crop_urls': [],
+            'epistemic_tag': 'CLUE_NEEDS_PRIMARY_VERIFICATION',
+        }
+
+        if fetch_snippets and word_coords_url:
+            try:
+                wc_json = json.loads(rate_limited_get_bytes(word_coords_url, timeout=25).decode('utf-8', errors='replace'))
+                if isinstance(wc_json, dict) and wc_json:
+                    _, wc_body = next(iter(wc_json.items()))
+                    coords = wc_body.get('coords') or {}
+                    W = float(wc_body.get('width') or 0)
+                    H = float(wc_body.get('height') or 0)
+                    all_words = []
+                    for t, occs in coords.items():
+                        for o in occs:
+                            pos = o.get('position') or [0, 0]
+                            all_words.append((pos[0], pos[1], str(o.get('term', t)), o.get('coordinates')))
+                    all_words.sort(key=lambda x: (x[0], x[1]))
+
+                    for idx, (col_i, pos_i, w_txt, box) in enumerate(all_words):
+                        wl = w_txt.lower()
+                        if any(nt in wl for nt in needle_tokens):
+                            snip = ' '.join(x[2] for x in all_words[max(0, idx - 18):idx + 24])
+                            crop_u = None
+                            if iiif_base and box and len(box) == 4 and W > 0 and H > 0:
+                                bx, by, bw, bh = [float(v) for v in box]
+                                px = max(0.0, (bx / W) * 100.0 - 8.0)
+                                py = max(0.0, (by / H) * 100.0 - 4.0)
+                                pw = min(100.0 - px, (bw / W) * 100.0 + 18.0)
+                                ph = min(100.0 - py, (bh / H) * 100.0 + 10.0)
+                                crop_u = f'{iiif_base}/pct:{px:.2f},{py:.2f},{pw:.2f},{ph:.2f}/full/0/default.jpg'
+                                rec['crop_urls'].append(crop_u)
+                            rec['ocr_snippets'].append({
+                                'matched_word': w_txt,
+                                'column': col_i,
+                                'snippet': snip,
+                                'iiif_article_crop_url': crop_u,
+                            })
+                            if len(rec['ocr_snippets']) >= 3:
+                                break
+
+                    if download_crops_dir and rec['crop_urls'] and len(downloaded) < max_downloads:
+                        cu = rec['crop_urls'][0]
+                        blob = rate_limited_get_bytes(cu, timeout=30)
+                        if blob.startswith(b'\xff\xd8\xff'):
+                            safe_fn = re.sub(r'[^A-Za-z0-9_-]+', '_', f"{rec.get('date') or 'nodate'}_{len(downloaded)+1}").strip('_')
+                            os.makedirs(download_crops_dir, exist_ok=True)
+                            dest = os.path.join(download_crops_dir, f'LOC_ChronAm_Crop_{safe_fn}.jpg')
+                            with open(dest, 'wb') as fh:
+                                fh.write(blob)
+                            art = {'url': cu, 'saved_to': dest, 'bytes': len(blob), 'sha256': hashlib.sha256(blob).hexdigest()}
+                            rec['downloaded_crop'] = art
+                            downloaded.append(art)
+            except Exception as exc:
+                rec['snippet_warning'] = str(exc)
+
+        hits.append(rec)
+
+    eff_ua = (loc_user_agent or os.environ.get('LOC_USER_AGENT') or '').strip()
+    return {
+        'tool': 'loc-chronam',
+        'status': 'LIVE_API_VERIFIED',
+        'archive': 'Library of Congress — Chronicling America (1756-1963, 20M+ US historic newspaper pages)',
+        'loc_user_agent_used': _mask_loc_ua(eff_ua),
+        'pacing_policy': '<= 1 req/5s with 1-hour 403/429 circuit breaker',
+        'api_endpoint': url,
+        'query': query,
+        'state_filter': state or None,
+        'total_hits': total,
+        'returned_count': len(hits),
+        'downloaded_crop_count': len(downloaded),
+        'results': hits,
+        'note': (
+            'Free official US government newspaper API replacing retired chroniclingamerica.loc.gov endpoints. '
+            'If your connection encounters HTTP 403 Cloudflare challenges, set LOC_USER_AGENT after requesting an official '
+            'free allowlisted User-Agent via `loc-access-guide` (ask.loc.gov/dataservices).'
+        ),
+    }
+
+
+def search_ohio_memory_news(query: str, limit: int = 10) -> dict:
+    """LIVE search Ohio Memory CONTENTdm JSON API (204 collections incl. 20+ historic Ohio newspapers & Civil War items)."""
+    lim = max(1, min(int(limit), 50))
+    dm_q = f'dmQuery/all/CISOSEARCHALL^{query.strip()}^all^and/title!date!subjec/title/{lim}/1/0/0/0/0/json'
+    url = 'https://ohiomemory.org/digital/bl/dmwebservices/index.php?q=' + urllib_parse.quote(dm_q, safe='/!^')
+    payload = json.loads(rate_limited_get_bytes(url, timeout=25).decode('utf-8', errors='replace'))
+    recs = []
+    for r in (payload.get('records') or [])[:lim]:
+        col = str(r.get('collection') or '').lstrip('/')
+        ptr = r.get('pointer')
+        recs.append({
+            'collection': col,
+            'pointer': ptr,
+            'title': r.get('title'),
+            'date': r.get('date') or None,
+            'subject': r.get('subjec') or None,
+            'item_url': f'https://ohiomemory.org/digital/collection/{col}/id/{ptr}' if col and ptr is not None else None,
+            'iiif_image_url': f'https://ohiomemory.org/digital/iiif/{col}/{ptr}/full/full/0/default.jpg' if col and ptr is not None else None,
+            'epistemic_tag': 'CLUE_NEEDS_PRIMARY_VERIFICATION',
+        })
+    return {
+        'tool': 'ohio-memory-news',
+        'status': 'LIVE_API_VERIFIED',
+        'archive': 'Ohio Memory (Ohio History Connection & State Library of Ohio — 204 collections)',
+        'api_endpoint': url,
+        'query': query,
+        'total_hits': (payload.get('pager') or {}).get('total', len(recs)),
+        'returned_count': len(recs),
+        'results': recs,
+    }
+
+
+OPEN_ONI_PORTALS = {
+    'pa': {
+        'name': 'Pennsylvania Newspaper Archive (Penn State University Libraries)',
+        'base_url': 'https://panewsarchive.psu.edu',
+        'coverage': 'Millions of free historic Pennsylvania newspaper pages (1700s-2000s)',
+    },
+    'ga': {
+        'name': 'Georgia Historic Newspapers (Digital Library of Georgia / GALILEO / UGA)',
+        'base_url': 'https://gahistoricnewspapers.galileo.usg.edu',
+        'coverage': 'Millions of free historic Georgia newspaper pages (1763-present)',
+    },
+    'ne': {
+        'name': 'Nebraska Newspapers (University of Nebraska–Lincoln)',
+        'base_url': 'https://nebnewspapers.unl.edu',
+        'coverage': 'Hundreds of thousands of free historic Nebraska newspaper pages (1854-present)',
+    },
+}
+
+
+def _extract_ocr_snippets_from_text(ocr_text: str, query: str, max_snippets: int = 3, window: int = 160) -> list[str]:
+    if not ocr_text:
+        return []
+    clean = re.sub(r'\s+', ' ', ocr_text).strip()
+    tokens = [t.lower() for t in re.findall(r'[A-Za-z0-9]{3,}', query)]
+    if not tokens:
+        return [clean[:window * 2]]
+    low = clean.lower()
+    snippets: list[str] = []
+    pos = 0
+    while len(snippets) < max_snippets and pos < len(low):
+        best = -1
+        for tok in tokens:
+            idx = low.find(tok, pos)
+            if idx != -1 and (best == -1 or idx < best):
+                best = idx
+        if best == -1:
+            break
+        start = max(0, best - window)
+        end = min(len(clean), best + window + 60)
+        snip = ('...' if start > 0 else '') + clean[start:end].strip() + ('...' if end < len(clean) else '')
+        snippets.append(snip)
+        pos = end
+    return snippets or [clean[:window * 2]]
+
+
+def search_open_oni_news(
+    state: str,
+    query: str,
+    year_min: str = '',
+    year_max: str = '',
+    limit: int = 5,
+) -> dict:
+    """LIVE zero-key pure-JSON search across Open-ONI free US state historic newspaper archives (PA, GA, NE)."""
+    st = (state or 'all').strip().lower()
+    targets = list(OPEN_ONI_PORTALS.keys()) if st == 'all' else [st]
+    if any(t not in OPEN_ONI_PORTALS for t in targets):
+        raise ValueError(f'Unknown --state {state!r}; choose from all, {", ".join(OPEN_ONI_PORTALS.keys())}')
+
+    lim = max(1, min(int(limit), 20))
+    state_results = []
+    errors = []
+
+    for code in targets:
+        meta = OPEN_ONI_PORTALS[code]
+        base = meta['base_url']
+        params: dict[str, str] = {
+            'proxtext': query.strip(),
+            'format': 'json',
+        }
+        # Open-ONI instances (PA PSU, GA GALILEO) reject non-default rows= values (e.g. rows=2);
+        # fetch the standard 20-item page and slice items[:lim] cleanly in Python.
+        if year_min.strip():
+            params['date1'] = year_min.strip()
+        if year_max.strip():
+            params['date2'] = year_max.strip()
+        url = f'{base}/search/pages/results/?' + urllib_parse.urlencode(params)
+        api_headers = {
+            'User-Agent': 'GenealogyNewspaperMiningCLI/1.0 (+https://github.com/ItIsCuthNotCup/genealogy-agent-skills)',
+            'Accept': 'application/json',
+        }
+        try:
+            raw = rate_limited_get_json(url, timeout=25, extra_headers=api_headers)
+            items = []
+            for it in (raw.get('items') or [])[:lim]:
+                rel_id = str(it.get('id') or '')
+                rel_no_slash = rel_id.rstrip('/')
+                raw_date = str(it.get('date') or '')
+                fmt_date = (
+                    f'{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}'
+                    if len(raw_date) == 8 and raw_date.isdigit()
+                    else raw_date
+                )
+                ocr = str(it.get('ocr_eng') or '')
+                items.append({
+                    'newspaper_title': it.get('title'),
+                    'date': fmt_date,
+                    'city': it.get('city') or [],
+                    'county': it.get('county') or [],
+                    'state': it.get('state') or [],
+                    'lccn': it.get('lccn'),
+                    'page': it.get('page'),
+                    'sequence': it.get('sequence'),
+                    'page_url': f'{base}{rel_id}' if rel_id else None,
+                    'pdf_url': f'{base}{rel_no_slash}.pdf' if rel_no_slash else None,
+                    'jp2_url': f'{base}{rel_no_slash}.jp2' if rel_no_slash else None,
+                    'ocr_snippets': _extract_ocr_snippets_from_text(ocr, query),
+                    'epistemic_tag': 'CLUE_NEEDS_PRIMARY_VERIFICATION',
+                })
+            state_results.append({
+                'state_code': code,
+                'archive': meta['name'],
+                'api_endpoint': url,
+                'total_items': raw.get('totalItems', len(items)),
+                'returned_count': len(items),
+                'results': items,
+            })
+        except Exception as exc:
+            errors.append({'state_code': code, 'archive': meta['name'], 'api_endpoint': url, 'error': str(exc)})
+
+    return {
+        'tool': 'open-oni-news',
+        'status': 'LIVE_API_VERIFIED',
+        'cost': '$0 — Free Open-Source Open-ONI State University Newspaper Archives (No Paywall, No API Key)',
+        'query': query,
+        'states_queried': targets,
+        'year_min': year_min or None,
+        'year_max': year_max or None,
+        'total_returned': sum(s.get('returned_count', 0) for s in state_results),
+        'state_results': state_results,
+        'errors': errors,
+    }
+
+
 def write_output(data: dict, output_path: str) -> None:
+    if not output_path:
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return
     parent = os.path.dirname(os.path.abspath(output_path))
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -848,6 +1320,39 @@ def main() -> None:
     p_ext.add_argument('--publication-date', default='', help='Optional masthead publication date YYYY-MM-DD')
     p_ext.add_argument('--output', required=True, help='Output JSON file path')
 
+    # 8. loc-chronam (LIVE Library of Congress Chronicling America 1756-1963 + OCR Snippets + IIIF Article Crops!)
+    p_loc = sub.add_parser('loc-chronam', help='LIVE search Library of Congress Chronicling America (20M+ US newspaper pages, OCR snippets & IIIF crops)')
+    p_loc.add_argument('--query', required=True, help='Search query (surname, full name, town)')
+    p_loc.add_argument('--state', default='', help='Optional full US state name (e.g., pennsylvania, new york, michigan)')
+    p_loc.add_argument('--year-min', default='', help='Optional start year YYYY')
+    p_loc.add_argument('--year-max', default='', help='Optional end year YYYY')
+    p_loc.add_argument('--limit', type=int, default=5, help='Maximum pages to return (default: 5)')
+    p_loc.add_argument('--no-snippets', action='store_true', help='Skip tile.loc.gov word-coordinates OCR snippet & crop calculation')
+    p_loc.add_argument('--download-crops', default='', help='Optional directory to download pinpoint IIIF article crop JPEGs')
+    p_loc.add_argument('--max-downloads', type=int, default=3, help='Max cropped JPEGs to download (default: 3)')
+    p_loc.add_argument('--loc-user-agent', default='', help='Optional official LoC allowlisted User-Agent (prefer LOC_USER_AGENT env var in local .env)')
+    p_loc.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
+    # 9. ohio-memory-news (LIVE Ohio Memory 204 open collections incl. Ohio newspapers)
+    p_oh = sub.add_parser('ohio-memory-news', help='LIVE search Ohio Memory CONTENTdm (204 collections incl. 20+ historic Ohio newspapers + IIIF scans)')
+    p_oh.add_argument('--query', required=True, help='Surname or keyword')
+    p_oh.add_argument('--limit', type=int, default=10, help='Maximum records (default: 10)')
+    p_oh.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
+    # 10. open-oni-news (LIVE Open-ONI Free State Newspaper Archives: PA PSU, GA GALILEO, NE UNL)
+    p_oni = sub.add_parser('open-oni-news', help='LIVE zero-key search across free Open-ONI state newspaper archives (PA Penn State, GA GALILEO, NE UNL)')
+    p_oni.add_argument('--state', default='all', choices=['all', 'pa', 'ga', 'ne'], help='State archive code or "all" (default: all)')
+    p_oni.add_argument('--query', required=True, help='Surname, full name, or town')
+    p_oni.add_argument('--year-min', default='', help='Optional start year YYYY')
+    p_oni.add_argument('--year-max', default='', help='Optional end year YYYY')
+    p_oni.add_argument('--limit', type=int, default=5, help='Max pages per state (1-20, default: 5)')
+    p_oni.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
+    # 11. loc-access-guide (Official Library of Congress allowlist onboarding, breaker status & zero-Cloudflare channels)
+    p_lg = sub.add_parser('loc-access-guide', help='Show official ask.loc.gov/dataservices allowlist template, LOC_USER_AGENT status, circuit breaker & zero-Cloudflare channels')
+    p_lg.add_argument('--clear-breaker', action='store_true', help='Clear local www.loc.gov 1-hour circuit breaker after cooldown/approval')
+    p_lg.add_argument('--output', default='', help='Optional output JSON path (stdout if omitted)')
+
     args = parser.parse_args()
     try:
         if args.command == 'nb-no-newspapers':
@@ -877,6 +1382,24 @@ def main() -> None:
             else:
                 raw_text = args.text
             data = extract_obituary_clues(raw_text, args.publication_date)
+        elif args.command == 'loc-chronam':
+            data = search_loc_chronam(
+                args.query,
+                args.state,
+                args.year_min,
+                args.year_max,
+                args.limit,
+                not args.no_snippets,
+                args.download_crops,
+                args.max_downloads,
+                args.loc_user_agent,
+            )
+        elif args.command == 'ohio-memory-news':
+            data = search_ohio_memory_news(args.query, args.limit)
+        elif args.command == 'open-oni-news':
+            data = search_open_oni_news(args.state, args.query, args.year_min, args.year_max, args.limit)
+        elif args.command == 'loc-access-guide':
+            data = build_loc_access_guide(clear_breaker=args.clear_breaker)
         else:
             sys.exit(1)
         write_output(data, args.output)
