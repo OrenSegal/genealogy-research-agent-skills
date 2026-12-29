@@ -121,7 +121,7 @@ Read a file when its row applies, and only the section you need: `grep -n '^## '
 | `references/site-notes.md` | Before the first search on a site: false zeros and what works instead |
 | `references/regions.md` | Hungary, Germany, Jewish Baghdad, Bengal. A table of dates for the US, Britain, Ireland and Poland: when a record can exist at all. Also how to label a guide of your own |
 | `references/lookups.md` | Using the bundled lookup scripts, and how far to trust them |
-| `references/orchestration.md` | Running more than one agent, or picking a model, or handing over |
+| `references/orchestration.md` | Running more than one agent, a personal agent or a schedule, picking a model, or handing over |
 | `references/page.md` | Building or changing the family-facing page, or writing a short life of a person |
 
 The lookup scripts reach a few dozen public APIs. The big sites, FamilySearch among them, have to be searched in a browser, often by the owner. The skill covers paper records and family memory only. **DNA is out of scope**: `references/privacy.md` says what to do when someone brings a result.

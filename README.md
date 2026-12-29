@@ -31,6 +31,8 @@ It asks which agents you use. Leave out `-g` to install for one project only.
 /plugin install stemfast --marketplace OrenSegal/stemfast
 ```
 
+**A personal agent, such as OpenClaw or Hermes:** download the repository, then for OpenClaw run `openclaw skills install ./skills/family-lines`. For Hermes copy that folder to `~/.hermes/skills/`. An earlier version installed and was listed as ready in both (OpenClaw 2026.12.22, Hermes 0.19). We have not run a research task in either. Read [the rules for agents that run alone](skills/family-lines/references/orchestration.md#personal-agents-and-schedules) first.
+
 **Anything else:** put the `skills/family-lines` folder where your agent looks for skills, or tell it to read `skills/family-lines/SKILL.md`.
 
 ## Start

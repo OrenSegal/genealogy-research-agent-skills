@@ -2,6 +2,20 @@
 
 An agent asked to find a parent will find one. Verification is a separate job, done with the opposite intent: try to break the link you just made.
 
+## The proof standard, and who does each part
+
+Genealogists use one test, the Genealogical Proof Standard. It has five parts, and a line is proven only when all five are met.
+
+| Part | Here |
+|---|---|
+| 1. Reasonably exhaustive research | The log, the control search, and "When you may call a line proven" below |
+| 2. Complete, accurate citations | A source on every fact and link. `family.py check` refuses one without |
+| 3. Analysis and correlation | The checklist, and "What counts as one source" |
+| 4. Conflicts resolved | `doubts.md`: both versions, which is stronger, and why |
+| 5. A written, reasoned conclusion | `why` on the link. For a C that became B, a paragraph in the log that a stranger could check |
+
+A program can check 2, and part of 1. It cannot check 3 to 5. A clean `check` means the form is right, not that the tree is.
+
 ## The checklist
 
 Run this before a record gives a link A or B.
