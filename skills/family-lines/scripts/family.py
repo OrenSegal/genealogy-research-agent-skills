@@ -178,6 +178,11 @@ def structure(tree):
             out.append(f"source {i}: seen must be one of {', '.join(SEEN)}")
         if not (s.get("link") or s.get("held_by")):
             out.append(f"source {i}: no link and nobody who holds it")
+    if not isinstance(tree.get("places") or {}, dict):
+        return [*out, 'places: write {"name of the place": [latitude, longitude]}']
+    for k, v in (tree.get("places") or {}).items():
+        if not (isinstance(v, list) and len(v) == 2 and all(type(n) in (int, float) for n in v) and abs(v[0]) <= 85 and abs(v[1]) <= 180):
+            out.append(f"place {k}: write [latitude, longitude], as two numbers")
     for p in people:
         who = f"{p.get('id')} {p.get('name', '')}"
         if p.get("status") not in STATUS:
@@ -360,7 +365,10 @@ def public(tree, wide=False):
                          for f in p.get("facts", []) if f.get("with") not in hidden]} for p in tree["people"]]
     links = [{"child": new[x["child"]], "parent": new[x["parent"]], "kind": x.get("kind", "birth"), "grade": x["grade"]}
              for x in tree["links"] if x["grade"] != "disproved"]
-    return hidden, {"subject": new[tree["subject"]], "people": people, "links": links}
+    # only the places that the facts above still name: any other could be the town of a living person
+    said = " ".join(f.get("place", "") for p in people for f in p.get("facts", []))
+    places = {k: v for k, v in (tree.get("places") or {}).items() if re.search(rf"(?<!\w){re.escape(k)}(?!\w)", said)}
+    return hidden, {"subject": new[tree["subject"]], "people": people, "links": links, **({"places": places} if places else {})}
 
 
 def strays(tree):

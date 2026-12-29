@@ -7,6 +7,7 @@
   "S3": {"title": "Letter from Aunt Nora", "seen": "told", "held_by": "the family"},
   "S4": {"title": "An online tree", "seen": "compiled", "link": "https://example.org/tree"}
  },
+ "places": {"Bodrogfalva": [48.29, 21.44]},
  "people": [
   {"id": "P1", "name": "Dana Almasi", "surname": "Almasi", "status": "living", "sex": "f", "facts": []},
   {"id": "P2", "name": "Peter Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [

@@ -88,7 +88,7 @@ class Page(Base):
         self.assertIn("--brick:light-dark(#2f5d3a", site["engine.css"])
         self.assertTrue(site["engine.css"].rstrip().endswith("h1{letter-spacing:1px}"))
         self.assertIn("#112233", site["tree.js"])
-        for wrong in ({"colour": "x"}, {"accent": "red"}, {"accent": "#ffee88"}, {"sections": ["map"]}, {"fonts": {"text": "x;}"}}, {"round": True}):
+        for wrong in ({"colour": "x"}, {"accent": "red"}, {"accent": "#ffee88"}, {"sections": ["globe"]}, {"fonts": {"text": "x;}"}}, {"round": True}):
             with self.subTest(wrong), self.assertRaises(SystemExit):
                 page.settings(json.dumps(wrong))
 
@@ -103,6 +103,22 @@ class Page(Base):
         self.assertIn("Who were the parents of Peter Almasi?", html)
         self.assertNotIn("parents of Living", html)
         self.assertNotIn("parents of Private", self.build("--wide")["index.html"])
+
+    def test_the_map_knows_only_the_places_of_people_that_it_may_show(self):
+        self.tree["places"]["Hiddenham"] = [51.5, 0.1]
+        self.by["P1"]["facts"] = [{"type": "birth", "date": "1990", "place": "Hiddenham", "mark": "d", "source": "S5"}]
+        shared = "".join(self.build().values())
+        self.assertIn('"Bodrogfalva":["Bodrogfalva",48.29,21.44]', shared)
+        self.assertNotIn("Hiddenham", shared)
+        self.assertIn('"Hiddenham":["Hiddenham",51.5,0.1]', self.build("--with-living")["tree.js"])
+
+    def test_a_place_needs_two_numbers_and_one_beyond_the_outline_is_named(self):
+        self.assertEqual(family.structure(self.tree), [])
+        for wrong in ([48.29], ["48", "21"], [95, 0], [True, 1], "48,21"):
+            with self.subTest(wrong):
+                self.assertTrue(family.structure({**self.tree, "places": {"Bodrogfalva": wrong}}))
+        self.assertTrue(family.structure({**self.tree, "places": ["Bodrogfalva"]}))
+        self.assertEqual(page.off_map({"places": {"Bodrogfalva": [48, 21], "Southport": [-34, -58]}}), ["Southport"])
 
     def test_hebrew_of_another_page_stays_out(self):
         table = {"One": "\u05d0", "A private question": "\u05d1"}

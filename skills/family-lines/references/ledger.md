@@ -131,6 +131,7 @@ People hold their own facts. Links are separate, because the grade, the reason a
 {
  "subject": "P1",
  "sources": {"S1": {"title": "Birth act 41", "seen": "image", "link": "https://..."}},
+ "places": {"Bodrogfalva": [48.29, 21.44]},
  "people": [{"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "sex": "m", "status": "dead",
    "facts": [{"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]}],
  "links": [{"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Act 41 names the father",
@@ -145,6 +146,7 @@ People hold their own facts. Links are separate, because the grade, the reason a
 - `private`: `true` keeps a person off every shared copy, even if they died.
 - `names`: every other form that a real record uses. The scripts look for these too when they keep living people out.
 - A `marriage` fact goes on one of the two people, with the other's id in `with`.
+- `places` is optional: the latitude and longitude of each name that the facts use, for the map. `references/page.md`.
 - Use ids like `P12`. The page keeps them, and an id that is a name gives the person away.
 - `settles` is the one record that would decide a Bf, C or D link.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.

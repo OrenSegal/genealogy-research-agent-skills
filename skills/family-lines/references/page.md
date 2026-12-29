@@ -4,11 +4,27 @@ The research is for the family, not for the researcher. A log nobody opens has n
 
 ## The engine
 
-`python3 <skill folder>/scripts/page.py FOLDER OUT` makes the page from `tree.json`: a fan that turns to ancestors or descendants of anyone, a chart of uncles and cousins, how two people are related, lifelines, and a card per person. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--wide` hides the parents of living people too, for anyone beyond close family. `--with-living` shows everyone, with sources, and is for the family's own eyes.
+`python3 <skill folder>/scripts/page.py FOLDER OUT` makes a small website from `tree.json`. The menu opens one view at a time: a fan that turns to ancestors or descendants of anyone, a map of everyone, a list of all the people, a chart of uncles and cousins, how two people are related, and lifelines. Each person has a card. Search finds people, places and journeys from any view, and the family line you choose holds on the tree, the map, the people and the timeline. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--wide` hides the parents of living people too, for anyone beyond close family. `--with-living` shows everyone, with sources, and is for the family's own eyes.
 
-OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files that changed. The build leaves the others alone, so those have a new date; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
+OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files with a new date, because the build rewrites just what changed; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
 The page asks nothing of the internet: no web fonts, no scripts, no counters. Nobody learns that a relative opened it. It prints on landscape paper, the fan on the first sheet.
+
+## The map
+
+The map shows each person at every place that their facts, journeys and events name. A circle is a place, with the number of people. Play the years to see where each person who was alive was last known to be. People with no known place are counted above the map and listed, not dropped.
+
+It needs coordinates, so add the places to `tree.json`: `"places": {"Bodrogfalva": [48.29, 21.44]}`. Write the name as the facts write it. Look the coordinates up, do not guess them. A place that you know only as a region gets no entry. The shared copy keeps only the places that a visible person's facts name.
+
+The outline that comes with the page covers Europe, the Mediterranean, the Near East and the east of North America. The build names each place outside it: the pin shows, on an empty background. For a tree that needs more, set `world` in `story.js`: the SVG paths `land` and `b` (borders), in the same scale as `page/world.json`.
+
+## Links
+
+The address keeps what is on the screen, and the back button works. `#map?year=1929` opens the map in that year. `line`, `place`, `who`, `journey` and `person` work in the same way. The addresses hold ids and not names.
+
+## Put it on the web
+
+OUT is plain files, so any host for static files can serve it, and it also opens from a folder with no server. Before you upload, ask the owner who may see it. On most free hosts, anyone with the address can open the page. If it shows living people, use a host that asks for a password or a sign-in. A hard address is not protection. The page asks search engines not to list it, and that is not protection either.
 
 ## Make it theirs
 
@@ -17,7 +33,7 @@ Ask the owner what the page is for, then write `page.json` beside `tree.json`. E
 | Key | What it does |
 |---|---|
 | `title` | The heading. Without it: the surnames of the nearest ancestors that can be shown |
-| `sections` | Which parts, in this order: `tree`, `known`, `relatives`, `related`, `branches`, `timeline`. `tree` is always there |
+| `sections` | Which parts, in this order: `tree`, `map`, `people`, `known`, `relatives`, `related`, `branches`, `timeline`. `tree` is always there. `map` shows only when a place has coordinates |
 | `words` | `{"timeline": ["heading", "text under it"]}` for any section |
 | `accent` | One dark colour, `#2f5d3a`, for the buttons and the year line. The dark theme gets a lighter one by itself |
 | `lines` | The colours of the family lines, in turn. Give six, or they repeat |
@@ -52,7 +68,7 @@ Put these beside `tree.json`:
 
 The engine knows years from 1500. The time line starts at the decade of the earliest date, or at `from`.
 
-`story.js`, `page.html` and `he.json` are yours and may hold HTML. Text from `tree.json` is always shown as plain text. A tree of 4,000 people opens in a few seconds.
+`story.js`, `page.html` and `he.json` are yours and may hold HTML. Text from `tree.json` is always shown as plain text. A tree of 4,000 people opened in about a second on a laptop.
 
 ## What earns its place
 
