@@ -142,6 +142,35 @@ class Family(Base):
         (self.dir / "closed-sites.json").write_text('{"shut.example": {}}')
         self.assertIn("closed", quiet(family.take, self.dir, "B", None, "shut.example")[1])
 
+    def test_a_disproved_father_and_his_family_stay_in_the_tree_and_leave_every_copy(self):
+        dead = lambda i, n: {"id": i, "name": n, "status": "dead", "facts": [{"type": "death", "date": "1890", "mark": "f", "source": next(iter(self.tree["sources"]))}]}
+        self.tree["people"] += [dead("P8", "Samu Wrong"), dead("P9", "Lena Wrong")]
+        self.tree["links"] += [{"child": "P5", "parent": "P8", "kind": "birth", "grade": "disproved", "why": "x"},
+                               {"child": "P8", "parent": "P9", "kind": "birth", "grade": "D", "why": "x", "settles": "x"}]
+        self.assertEqual(family.strays(self.tree), {"P8", "P9"})
+        out, _, problems = family.shareable(self.tree)
+        self.assertFalse(problems)
+        self.assertNotIn("Wrong", json.dumps(out))
+        self.assertNotIn("P9", json.dumps(out["links"]))
+        self.assertEqual(len(out["people"]), len(self.tree["people"]) - 2)
+        self.file()
+        for extra in ([], ["--with-living"]):
+            with mock.patch.object(sys, "argv", ["page.py", str(self.dir), str(self.dir / "site"), *extra]):
+                self.assertEqual(quiet(page.main)[0], 0)
+            self.assertNotIn("Wrong", (self.dir / "site/tree.js").read_text(encoding="utf-8"))
+
+    def test_whoever_claims_a_site_hears_what_others_learned_there(self):
+        self.file()
+        quiet(family.init, self.dir)
+        self.assertIn("robots.txt", quiet(family.take, self.dir, "A", None, "site.example")[1])
+        with mock.patch.object(sys, "argv", ["family.py", "log", str(self.dir), "--site", "https://site.example/", "--query", "births, Varga", "--read", "all",
+                                             "--status", "partial", "--control", "FAILED, births are broken", "--file", "docs/inbox/A.md"]):
+            quiet(family.main)
+        quiet(family.drop, self.dir, "A", None, "site.example")
+        said = quiet(family.take, self.dir, "B", None, "site.example")[1]
+        self.assertIn("births are broken", said)
+        self.assertNotIn("robots.txt", said)
+
     def test_another_file_is_compared_and_nothing_changes(self):
         before = self.file().read_bytes()
         other = copy.deepcopy(self.tree)

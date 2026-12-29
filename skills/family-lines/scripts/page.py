@@ -209,7 +209,7 @@ def known(tree):
     for _, _, x in sorted(weak, key=lambda w: (w[1], -w[0])):
         if not {x["child"], x["parent"]} & hidden:
             asked.setdefault(x["child"], []).append(x)
-    say = {"Bf": "a relative said so", "C": "the clues fit, but no record says it", "D": "a guess for now"}
+    say = {"Bf": "a relative said so", "C": "probable, but not certain", "D": "a guess for now"}
     text = lambda i: html.escape(by[i]["name"])
     cards = [f'<div class="q"><h3>Who were the parents of {text(i)}?</h3><p>We have '
              + " and ".join(f"{text(x['parent'])} ({say[x['grade']]})" for x in xs) + ". A paper, a photo or a memory could settle it.</p></div>"
@@ -278,6 +278,9 @@ def main():
     elif family.structure(tree):
         print("The tree has errors. Run family.py check first. Nothing was written.")
         return 1
+    else:
+        gone = family.strays(tree)
+        tree = {**tree, "people": [p for p in tree["people"] if p["id"] not in gone], "links": [x for x in tree["links"] if x["child"] not in gone and x["parent"] not in gone]}
     made = settings(read("page.json"))
     hues = made.get("lines")
     data = {"tree.js": more(**from_tree(tree), **({"hues": [hues[n % len(hues)] for n in range(HUES)]} if hues else {})), "world.js": more(world=json.loads(part("world.json")))}

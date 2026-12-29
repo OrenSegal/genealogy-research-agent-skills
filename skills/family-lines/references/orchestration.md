@@ -18,7 +18,7 @@ Two sessions on one archive look like scraping and get the account limited, whic
 |---|---|
 | `family.py take . --as W1` | Claims the best free gap and prints the work order: the gap, what would settle it, what was searched, the name forms, the close family |
 | `family.py take . P5 --as W1` | The same for a person you name |
-| `family.py take . --as W1 --site HOST` | Claims a site. It refuses one that another agent holds, or that is closed |
+| `family.py take . --as W1 --site HOST` | Claims a site and prints what the others already learned there, broken searches included. It refuses one that another agent holds, or that is closed |
 | `family.py drop . --as W1` | Gives all of it back. Add an id or `--site` for one |
 
 The claims are in `docs/lanes.md`, for people to read. A claim older than 12 hours can be taken over; taking it again renews it. The scripts write the log and the claims one at a time, so agents that write at once lose nothing. This works for agents that share **one folder**. In separate copies or cloud sessions nobody sees the other's claims: give each its own site and person before it starts, and its own log file.
@@ -60,6 +60,7 @@ Known failure modes:
 - A session that keeps searching after a site has refused, until the account is limited.
 - A tree that grew fast and turned out to hang almost entirely on a few unsourced links.
 - Agents in different sessions each making their own copy of the truth, with no merge step.
+- Three agents each proving that the same search is broken, because nobody wrote it down before giving the site back. Log what you learned about a site before `drop`.
 
 ## Tickets
 
