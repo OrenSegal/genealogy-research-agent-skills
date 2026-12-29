@@ -15,7 +15,6 @@ import hashlib
 import json
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 import family
@@ -61,9 +60,8 @@ def build(out, page, data, images=(), he=None, lang="en"):
         raise SystemExit("Not made by this build, so move them away first: " + ", ".join(extra))
     for name, content in files.items():
         f = out / name
-        f.parent.mkdir(parents=True, exist_ok=True)
         if not f.exists() or f.read_bytes() != content:
-            f.write_bytes(content)
+            family.save(f, content)
     return {n: hashlib.sha256(c).hexdigest()[:16] for n, c in files.items()}
 
 
@@ -73,8 +71,18 @@ def changed(files, record):
     return [n for n, h in files.items() if old.get(n) != h], [n for n in old if n not in files]
 
 
+def plain(value):
+    """The engine draws text as HTML. A tree can come from a stranger's file, so nothing in it may act as HTML."""
+    if isinstance(value, str):
+        return value.translate({60: "\u2039", 62: "\u203a", 34: "\u201d"})
+    if isinstance(value, dict):
+        return {k: plain(v) for k, v in value.items()}
+    return [plain(v) for v in value] if isinstance(value, list) else value
+
+
 def from_tree(tree):
     """tree.json in the form that the engine reads."""
+    tree = plain(tree)
     title = {k: v.get("title", "") for k, v in tree.get("sources", {}).items()}
     sex = {p["id"]: p.get("sex") for p in tree["people"]}
     people, events, families, grades = [], [], {}, {}
@@ -94,8 +102,12 @@ def from_tree(tree):
         life = " – ".join(filter(None, [year.get("birth"), year.get("death")]))
         people.append({"id": p["id"], "n": p["name"], "h": p.get("name_he") or p["name"], "f": facts,
                        "y": life if len(year.keys() & {"birth", "death"}) == 2 else f"born {life}" if year.get("birth") else f"died {life}" if life else "dates not known"})
+    parents = {}
+    for x in tree["links"]:
+        if x["grade"] != "disproved" and x.get("kind", "birth") in ("birth", "adoptive"):
+            parents.setdefault(x["child"], []).append(x)
     for p in tree["people"]:
-        up = [x for x in tree["links"] if x["child"] == p["id"] and x["grade"] != "disproved" and x.get("kind", "birth") in ("birth", "adoptive")]
+        up = parents.get(p["id"], [])
         for x in up:
             grades.setdefault(p["id"], {})[x["parent"]] = {"A": "d", "B": "d", "Bf": "f"}.get(x["grade"], "g")
         if up:
@@ -124,7 +136,7 @@ def main():
     a.add_argument("--lang", default="en", choices=["en", "he"])
     a = a.parse_args()
     source = a.folder / "tree.json"
-    tree = json.loads(source.read_text(encoding="utf-8"))
+    tree = family.load(source)
     read = lambda n: (a.folder / n).read_text(encoding="utf-8") if (a.folder / n).exists() else ""
     if not a.with_living:
         found = leaks(tree, {n: read(n) for n in ("page.html", "story.js", "he.json")})
@@ -132,10 +144,10 @@ def main():
             print("A living person's name is in a file that goes out as written. Nothing was written.")
             print("\n".join(found))
             return 1
-        with tempfile.TemporaryDirectory() as d:
-            if family.share(source, Path(d) / "tree.json"):
-                return 1
-            tree = json.loads((Path(d) / "tree.json").read_text(encoding="utf-8"))
+        tree, _, problems = family.shareable(tree)
+        if problems:
+            print("\n".join(problems))
+            return 1
     elif family.structure(tree):
         print("The tree has errors. Run family.py check first. Nothing was written.")
         return 1

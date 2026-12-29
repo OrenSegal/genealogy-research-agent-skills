@@ -4,6 +4,9 @@
 
 **Changing this repository?**
 
+- The product is Stemfast: the repository and the Claude Code plugin (`.claude-plugin/`, `commands/`). The skill inside keeps the name `family-lines`, so that installed copies keep working.
+- A command file names the job and points to the skill. It repeats no rule.
+- Raise `version` in `.claude-plugin/plugin.json` with each release, or installed plugins do not update.
 - The skill is `skills/family-lines/`. It must work when that folder is copied alone, so nothing in it may depend on files outside it.
 - Plain words, short sentences. One rule lives in one place; other files point to it.
 - Every name and record here is invented. Real relatives, living or dead, never go in, not even in a test or a search example.

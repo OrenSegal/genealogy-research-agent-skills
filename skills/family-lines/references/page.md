@@ -4,7 +4,7 @@ The research is for the family, not for the researcher. A log nobody opens has n
 
 ## The engine
 
-`python3 scripts/page.py FOLDER OUT` makes the page from `tree.json`: a fan that turns to ancestors or descendants of anyone, a chart of uncles and cousins, how two people are related, lifelines, and a card per person. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--with-living` shows everyone, with sources, and is for the family's own eyes.
+`python3 <skill folder>/scripts/page.py FOLDER OUT` makes the page from `tree.json`: a fan that turns to ancestors or descendants of anyone, a chart of uncles and cousins, how two people are related, lifelines, and a card per person. People marked living in `tree.json` show only as "Living". The files you add below go out as written: the build stops when one has a living person's name, but it cannot see who is in a photo, or a name with a Hebrew prefix. `--with-living` shows everyone, with sources, and is for the family's own eyes.
 
 OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files that changed. The build leaves the others alone, so those have a new date; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
@@ -28,7 +28,9 @@ To add to the page, put these beside `tree.json`:
 
 - `he.json`: `{English: Hebrew}`. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
 
-The engine only knows years from 1800.
+The engine knows years from 1500. The time line starts at the decade of the earliest date, or at `from`.
+
+`story.js`, `page.html` and `he.json` are yours and may hold HTML. Text from `tree.json` is always shown as plain text. A tree of 4,000 people opens in a few seconds.
 
 ## What earns its place
 

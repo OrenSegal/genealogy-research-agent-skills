@@ -1,5 +1,5 @@
 """Offline tests. python3 -m unittest discover -s tests"""
-import copy, contextlib, http.server, io, json, os, re, subprocess, sys, tempfile, threading, unittest
+import copy, contextlib, http.server, io, json, os, re, subprocess, sys, tempfile, threading, time, unittest
 import urllib.request, urllib.response
 from pathlib import Path
 from unittest import mock
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import archives, catalog, family, lookup, page, readings  # noqa: E402
+import archives, catalog, family, gedcom, lookup, page, readings  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -391,7 +391,118 @@ class Readings(Base):
 REAL_APIS = lookup.APIS
 
 
+class Import(Base):
+    MESSY = "\r\n".join([
+        "0 HEAD", "1 CHAR UTF-8", "0 @S1@ SOUR", "1 TITL Parish book of", "2 CONC  Bodrogfalva",
+        "0 @I1@ INDI", "1 NAME Dana /Almasi/", "1 SEX F", "1 FAMC @F1@",
+        "0 @I2@ INDI", "1 NAME P\u00e9ter <img src=x onerror=alert(1)> \"Peti\" /Almasi/", "1 SEX M", "1 BIRT", "2 DATE ABT 12 MAR 1860",
+        "2 PLAC Bodrogfalva", "2 SOUR @S1@", "1 DEAT Y",
+        "0 @I3@ INDI", "1 NAME Vilma //", "1 SEX F", "1 BIRT", "2 DATE BET 1861 AND 1863", "1 FAMC @F2@", "2 PEDI adopted",
+        "0 @I4@ INDI", "1 NAME Mor /Varga/", "1 BIRT", "2 DATE @#DHEBREW@ 5 TSH 5590",
+        "0 @I5@ INDI", "1 NAME Third /Parent/",
+        "0 @F1@ FAM", "1 HUSB @I2@", "1 WIFE @I3@", "1 CHIL @I1@", "1 MARR", "2 DATE JUN 1885",
+        "0 @F2@ FAM", "1 HUSB @I4@", "1 CHIL @I3@", "0 @F3@ FAM", "1 HUSB @I5@", "1 CHIL @I1@", "1 CHIL @I99@", "0 TRLR"])
+
+    def bring(self, text=None, subject=None):
+        (self.dir / "old.ged").write_bytes((text or self.MESSY).encode("utf-8-sig"))
+        return quiet(family.bring, self.dir / "old.ged", self.dir / "new", subject)
+
+    def test_an_imported_tree_is_whole_and_nothing_in_it_is_proven(self):
+        code, out = self.bring()
+        self.assertEqual(code, 0, out)
+        tree = family.load(self.dir / "new/tree.json")
+        self.assertEqual(family.structure(tree), [])
+        by = {p["id"]: p for p in tree["people"]}
+        self.assertEqual([by[i]["status"] for i in ("P1", "P2", "P3")], ["unknown", "dead", "dead"])
+        self.assertEqual([f["date"] for f in by["P2"]["facts"] if "date" in f], ["about 1860-03-12", "1885-06"])
+        self.assertEqual(by["P3"]["facts"][0]["date"], "between 1861 and 1863")
+        self.assertIn("Hebrew calendar", by["P4"]["facts"][0]["date"])
+        self.assertEqual({x["grade"] for x in tree["links"]}, {"D"})
+        self.assertEqual({f["mark"] for p in tree["people"] for f in p["facts"]}, {"g"})
+        self.assertEqual([x["kind"] for x in tree["links"] if x["child"] == "P3"], ["adoptive"])
+        self.assertIn("Parish book of Bodrogfalva", by["P2"]["cites"])
+        self.assertIn("Dana Almasi to Third Parent", (self.dir / "new/doubts.md").read_text(encoding="utf-8"))
+        self.assertEqual(quiet(family.check, self.dir / "new/tree.json")[0], 0)
+
+    def test_an_import_never_replaces_a_tree(self):
+        self.bring()
+        before = (self.dir / "new/tree.json").read_bytes()
+        self.assertEqual(self.bring(subject="Mor Varga")[0], 1)
+        self.assertEqual((self.dir / "new/tree.json").read_bytes(), before)
+
+    def test_the_start_can_be_named(self):
+        self.assertEqual(self.bring(subject="Almasi")[0], 1)
+        self.assertFalse((self.dir / "new/tree.json").exists())
+        self.assertEqual(self.bring(subject="mor varga")[0], 0)
+        self.assertEqual(family.load(self.dir / "new/tree.json")["subject"], "P4")
+
+    def test_our_own_export_comes_back(self):
+        quiet(family.share, self.file(), self.dir / "a.ged")
+        self.bring((self.dir / "a.ged").read_text(encoding="utf-8"))
+        quiet(family.share, self.dir / "new/tree.json", self.dir / "b.ged")
+        text = lambda n: re.sub(r"2 NOTE .*", "", (self.dir / n).read_text(encoding="utf-8"))
+        self.assertEqual(text("a.ged"), text("b.ged"))
+
+    def test_a_date_survives_both_ways(self):
+        for d in ("1884", "1884-05", "1884-05-03", "about 1884", "before 1884-05", "after 1884", "between 1884 and 1886-02"):
+            self.assertEqual(gedcom.date_in(gedcom.date_out(d)), d)
+
+    def test_a_name_from_a_file_cannot_run_on_the_page(self):
+        self.bring()
+        data = json.dumps(page.from_tree(family.load(self.dir / "new/tree.json")), ensure_ascii=False)
+        self.assertIn("onerror", data)
+        self.assertNotRegex(data, r'<|>|\\"')
+
+
+class Files(Base):
+    def test_a_missing_or_damaged_tree_gets_a_plain_answer(self):
+        with self.assertRaisesRegex(SystemExit, "is not there"):
+            family.brief(self.dir, [])
+        for text in ('{"subject": ', "[]", "{}"):
+            (self.dir / "tree.json").write_text(text)
+            with self.assertRaisesRegex(SystemExit, "damaged|needs people"):
+                family.check(self.dir / "tree.json")
+
+    def test_a_write_that_stops_halfway_keeps_the_old_file(self):
+        target = self.dir / "out.json"
+        target.write_text("old")
+        with mock.patch.object(family.os, "replace", side_effect=OSError), self.assertRaises(OSError):
+            family.share(self.file(), target)
+        self.assertEqual(target.read_text(), "old")
+
+    def test_the_copy_never_lands_on_the_tree(self):
+        path = self.file()
+        self.assertEqual(quiet(family.share, path, path)[0], 2)
+
+    def test_a_tree_of_thousands_is_quick(self):
+        n = 3000
+        self.tree["people"] = [{"id": f"P{i}", "name": f"N{i} S", "sex": "mf"[i % 2], "status": "dead", "facts": [
+            {"type": "death", "date": "1800", "mark": "g"}]} for i in range(1, n + 1)]
+        self.tree["links"] = [{"child": f"P{i // 2}", "parent": f"P{i}", "grade": "D", "why": "x", "settles": "y",
+                               "sources": []} for i in range(2, n + 1)]
+        self.tree["subject"] = "P1"
+        path, start = self.file(), time.process_time()
+        quiet(family.check, path), quiet(family.share, path, self.dir / "a.ged"), page.from_tree(self.tree)
+        self.assertLess(time.process_time() - start, 5)  # under one second here. A loop inside a loop takes far longer
+
+
 class Repo(unittest.TestCase):
+    def test_the_plugin_and_its_commands_fit_together(self):
+        read = lambda n: json.loads((ROOT / ".claude-plugin" / n).read_text(encoding="utf-8"))
+        plugin, market = read("plugin.json"), read("marketplace.json")
+        entry = market["plugins"][0]
+        self.assertEqual((entry["name"], entry["description"]), (plugin["name"], plugin["description"]))
+        self.assertEqual(market["renames"], {"family-lines": plugin["name"]})
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"/plugin install {plugin['name']} ", text)
+        names = {p.stem for p in (ROOT / "commands").glob("*.md")}
+        self.assertEqual(set(re.findall(rf"/{plugin['name']}:(\w+)", text)), names)
+        for n in names:
+            body = (ROOT / "commands" / f"{n}.md").read_text(encoding="utf-8")
+            self.assertRegex(body, r"^---\ndescription: .+\n")
+            self.assertIn("`family-lines`", body)
+            self.assertIn("$ARGUMENTS", body)
+
     def test_catalog_matches_the_scripts(self):
         self.assertEqual(json.loads(lookup.CATALOG.read_text(encoding="utf-8")), catalog.build())
 

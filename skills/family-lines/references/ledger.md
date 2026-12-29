@@ -141,12 +141,12 @@ People hold their own facts. Links are separate, because the grade, the reason a
 - `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
 - A source has a `link`, or `held_by` with who has the paper.
 - `status`: `dead`, `living` or `unknown`. Unknown is treated as living.
-- `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884` are understood. Other words are kept and shown as written.
+- `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884`, `before 1884`, `between 1884 and 1886` are understood. Other words are kept and shown as written.
 - `settles` is the one record that would decide a Bf, C or D link.
 - `kind`: `birth`, `adoptive`, `step`, `guardian`. A wrong link stays with the grade `disproved`.
 - Add any other field you need, such as `quote`, `act`, `informant` or `place_now`. The checker ignores it and the shared copy leaves it out.
 
-A complete invented example is in the [skill's repository](https://github.com/OrenSegal/genealogy-research-agent-skills/blob/main/examples/tree.json).
+A complete invented example is in the [skill's repository](https://github.com/OrenSegal/stemfast/blob/main/examples/tree.json).
 
 ## Starting a project that has no ledger
 
@@ -154,7 +154,9 @@ A complete invented example is in the [skill's repository](https://github.com/Or
 python3 <skill folder>/scripts/family.py init .
 ```
 
-It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. Without Python, make these by hand:
+It makes `tree.json` and the files above, and keeps any file that exists. Then put the interview into the log as entry 1. From a GEDCOM file, use `family.py import FILE.ged . --subject NAME` instead. It makes the same files, marks every fact `g` and every link D, and lists any third birth parent in `doubts.md`. It does not read notes or photos.
+
+Without Python, make these by hand:
 
 `docs/links.md`
 

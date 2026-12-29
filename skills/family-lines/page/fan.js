@@ -1,8 +1,8 @@
 // The half-circle. Each cell is one person: ring, angle, name, face
 const flip=lang==='he'?-1:1,pt=(r,a)=>{const t=a*Math.PI/180;return`${(r*Math.sin(t)).toFixed(1)} ${(-r*Math.cos(t)).toFixed(1)}`};
 const ring=(r0,r1,a,b)=>`M${pt(r0,a)}L${pt(r1,a)}A${r1} ${r1} 0 0 1 ${pt(r1,b)}L${pt(r0,b)}A${r0} ${r0} 0 0 0 ${pt(r0,a)}Z`;
-const btn=(id,cls,css,body)=>{const p=P.find(x=>x.id===id);return`<g class="w${cls}" role="button" tabindex="0" data-id="${id}" aria-pressed="false" aria-label="${nam(p).replace(/"/g,'&quot;')}, ${T(p.y)}" style="${css}">${body}</g>`};
-const cell=(id,g,a,b,q)=>{const p=P.find(x=>x.id===id);let A=a*flip,B=b*flip;if(A>B)[A,B]=[B,A];
+const btn=(id,cls,css,body)=>{const p=$p(id);return`<g class="w${cls}" role="button" tabindex="0" data-id="${id}" aria-pressed="false" aria-label="${nam(p).replace(/"/g,'&quot;')}, ${T(p.y)}" style="${css}">${body}</g>`};
+const cell=(id,g,a,b,q)=>{const p=$p(id);let A=a*flip,B=b*flip;if(A>B)[A,B]=[B,A];
 const mid=(A+B)/2,rm=(R[g-1]+R[g])/2,arc=(B-A)*Math.PI/180*rm,th=R[g]-R[g-1],flat=arc>=84,W=(flat?arc:th)-14,H=(flat?th:arc)-8,face=FACE[id],mv=p.mv?.()||'',C=mv?37:44,D=face?C+2:0,E=mv?24:0;
 const wd=(t,z)=>t.length*z*.52,fit=(t,z,w)=>t.split(' ').reduce((l,x)=>{const n=l.length-1;if(n>=0&&wd(l[n]+' '+x,z)<=w)l[n]+=' '+x;else l.push(x);return l},[]);
 const name=nam(p).replace(/ \(.*?\)/g,''),sub=g>5&&lang==='en'?'':p.l||T(p.y);let z=[0,23,20,17,15.5,14,14][g],ls,sl,zs;

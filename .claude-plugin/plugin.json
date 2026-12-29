@@ -1,7 +1,21 @@
 {
-  "name": "family-lines",
-  "description": "Research a family tree carefully: interview, search, check every link, keep a log.",
-  "version": "1.1.0",
-  "repository": "https://github.com/OrenSegal/genealogy-research-agent-skills",
-  "license": "MIT AND Apache-2.0"
+  "name": "stemfast",
+  "displayName": "Stemfast",
+  "description": "Family history that holds. Research a tree from archives, check every parent link, log every search, and build a page the family will open.",
+  "version": "2.0.0",
+  "author": {
+    "name": "Oren Segal"
+  },
+  "homepage": "https://github.com/OrenSegal/stemfast",
+  "repository": "https://github.com/OrenSegal/stemfast",
+  "license": "MIT AND Apache-2.0",
+  "keywords": [
+    "genealogy",
+    "family-tree",
+    "family-history",
+    "ancestry",
+    "gedcom",
+    "archives",
+    "research"
+  ]
 }
