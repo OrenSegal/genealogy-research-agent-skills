@@ -18,6 +18,7 @@ Three jobs: **interview**, **research loop**, **page**. Most sessions do the mid
 | Nothing yet | `family.py init` in a private folder, then `references/interview.md`: one question at a time |
 | A tree but no log | `family.py init` beside it. Then audit before you add anyone: last sections of `references/verify.md` |
 | A GEDCOM file | `family.py import FILE.ged . --subject NAME`, then `family.py check tree.json`. All of it starts at grade D: raise a link only when you have read a record. Then as above |
+| Old research: chats, notes, scans | `references/moving.md`. Every old file is kept, listed and marked, and nothing gets a better grade by moving |
 | A project with a ledger | `family.py brief .`, then take the next gap. No Python: read `docs/method.md`, `doubts.md`, `docs/lanes.md` and the end of the log |
 | One record or one question | Answer it with the grades below. Skip the ledger unless they keep one |
 
@@ -57,6 +58,8 @@ C becomes B only when: two details besides the names agree in both records, name
 A wrong link is never deleted. Mark it **disproved** with the reason, so nobody finds it again and re-adds it.
 State when a link is by adoption or step-parent rather than birth.
 
+What happened to several people at once, such as a crossing or a census, is written once, as a shared event: `references/ledger.md`.
+
 ## The scripts
 
 Run them with `python3` and the full path of this skill's folder, from the family project's folder. On Windows use `py`. **No Python or no shell? Do the same steps by hand**: every rule here works without them.
@@ -69,7 +72,9 @@ Run them with `python3` and the full path of this skill's folder, from the famil
 | `scripts/family.py compare . FILE.ged` | A newer export, or a relative's file: who is new and what differs. It changes nothing |
 | `scripts/family.py check tree.json` | After every change to the tree. Finds impossible dates and grades the sources cannot carry, counts what is proven, and lists the weakest links by how many people rest on them |
 | `scripts/family.py log . --for P2 --site ...` | For every search. It refuses "read, nothing found" without a control search, and a search that was already read to the end |
-| `scripts/family.py share tree.json out.ged` | Before anything leaves the machine. Copies only approved fields, with living people blanked. Beyond close family add `--wide` |
+| `scripts/family.py asked .` | When an archive or a relative answers. Shows each open request, what it decides and what to do then |
+| `scripts/family.py share tree.json out.ged` | Before anything leaves the machine. `.txt`, `.md`, `.ged` or `.json`, with living people blanked. Beyond close family add `--wide`. One branch, chosen parts, or things blacked out: `references/privacy.md` |
+| `scripts/moving.py add . FOLDER` | Old research comes in. Copies and lists every file, and `report` says what was not read yet |
 | `scripts/page.py . site` | When there is something to show. Builds the family page, with living people hidden. `--wide` works here too |
 | `scripts/lookup.py find WORD` | Before you search by hand: name forms, calendars, record routes and public archives. See `references/lookups.md` |
 | `scripts/archives.py keys` | At the start of a project with US or European lines. Free archive keys, and US town maps with no key |
@@ -107,6 +112,7 @@ Read a file when its row applies, and only the section you need: `grep -n '^## '
 | File | Read it when |
 |---|---|
 | `references/interview.md` | Starting from zero, or writing questions for relatives |
+| `references/moving.md` | Bringing in research that was done elsewhere |
 | `references/privacy.md` | Before anything is shared, exported, pushed or sent |
 | `references/ledger.md` | Starting a ledger, or unsure where something goes or how a row looks |
 | `references/verify.md` | Before accepting a link: the first three sections. The rest for a hard case, old handwriting, a blind read or an audit |

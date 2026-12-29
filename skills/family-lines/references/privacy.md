@@ -16,13 +16,34 @@ Anyone born within about the last 110 years with no death record is **possibly l
 
 | Stopped | Not stopped |
 |---|---|
-| `family.py share` and `page.py` copy approved fields only, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names` |
+| `family.py share` and `page.py` copy approved fields only, and write nothing if a living person's name is left in the text | A nickname or a spelling that is not in `names`. A description: "her youngest daughter" |
 | `--wide` on both also blanks the parents of living people | A family small enough to guess from the grandparents |
 | `lookup.py` and `archives.py` do not send a living person's full name | What you type into a browser or another tool |
 
 **A blanked person can still be found.** "Living, child of two named people who died in a small town" is one person, and a mother's maiden name is still a security question at some banks. For anyone beyond close family use `--wide`, and never put a page on the open web without it.
 
 **Test the net before you trust it.** In a copy of the tree, put a living person's name in a place field, and see that the export stops.
+
+## A part, and what to black out
+
+`family.py share tree.json OUT` takes these together. OUT ends in `.txt` or `.md` to read, `.ged` for other programs, `.json` for another agent.
+
+| Wanted | Add |
+|---|---|
+| A person and their ancestors | `--up P5` |
+| A person, their descendants and the partners | `--down P5` |
+| All blood relatives of a person, and the partners | `--kin P5` |
+| Other contents. Without this: people and events | `--parts people events sources reasons log doubts`, or `all`. The log and the doubts only in text |
+| A person, one fact, a kind of fact, or an event held back | `--redact P5 P3.burial conviction E1` |
+| Everything that has a word or a phrase held back | `--redact "Mill Road"` |
+| No stop at a living person's name: leave out each item that has one | `--hold-back` |
+| Everyone, living too, for the owner alone | `--with-living` |
+
+- A hidden name takes the **whole** fact, reason or log entry with it. With only the name gone, "[...], born 1961 in Haifa" is still that person.
+- `--redact` with something that is nowhere in the tree stops, because it is most often a spelling mistake.
+- The log was written for you, not for the family. It can describe a living person without a name. Read all of it before you share it, and leave it out for anyone beyond close family.
+- What is held back is marked, and a mark can be guessed. When even that is too much, leave the person's branch out.
+- For a relative who goes on with their own agent: `--with-living --kin ID --parts all` into a `.json` is a tree that works by itself. It holds living people, so it goes only to someone the owner chose. Disproved links stay behind: tell them.
 
 ## DNA is out of scope
 
