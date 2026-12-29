@@ -26,6 +26,8 @@ The text of this skill is in our own words, from our own project's method and lo
 
 Nacho Iacovino's published account of growing a family tree is the source of the 76-of-305 figure and of three rules: the shared log, one agent per site, and never rejecting on a date alone. It also led us to an article by Denyse Allen on not trusting a tree an agent built, which prompted the audit section. We have not read that article itself.
 
+The map outline in `page/world.json` is made from [Natural Earth](https://www.naturalearthdata.com), which is in the public domain.
+
 ## Checked
 
 Licences and copyright names were read from each repository through the GitHub API on 27 December 2026. Two of them show no licence, so nothing in them may be adapted. The rules were collected from a sample of files in each repository, not every file.

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import catalog, family, lookup  # noqa: E402
+import catalog, family, lookup, page  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -32,6 +32,45 @@ class Base(unittest.TestCase):
     def file(self):
         (self.dir / "tree.json").write_text(json.dumps(self.tree), encoding="utf-8")
         return self.dir / "tree.json"
+
+
+class Page(Base):
+    def build(self, *extra):
+        out = self.dir / "site"
+        with mock.patch.object(sys, "argv", ["page.py", str(self.file().parent), str(out), *extra]):
+            self.assertEqual(quiet(page.main)[0], 0)
+        return {f.name: f.read_text(encoding="utf-8") for f in out.iterdir()}
+
+    def test_a_living_person_is_on_the_page_only_when_asked(self):
+        self.assertNotIn("Dana", "".join(self.build().values()))
+        self.assertIn("Dana Almasi", self.build("--with-living")["tree.js"])
+
+    def test_a_living_name_in_an_added_file_stops_the_build(self):
+        (self.file().parent / "story.js").write_text("window.FAMILY={...window.FAMILY,events:[['1990','Dana is born','','f',[]]]}")
+        with mock.patch.object(sys, "argv", ["page.py", str(self.file().parent), str(self.dir / "site")]):
+            self.assertEqual(quiet(page.main)[0], 1)
+        self.assertFalse((self.dir / "site").exists())
+        self.assertIn("Dana is born", self.build("--with-living")["story.js"])
+
+    def test_a_guess_stays_a_guess_and_a_disproved_parent_is_left_out(self):
+        self.tree["links"].append({"child": "P5", "parent": "P4", "kind": "birth", "grade": "disproved", "why": "x"})
+        data = page.from_tree(self.tree)
+        self.assertEqual(data["grades"]["P5"], {"P6": "g"})
+        self.assertIn(["P3", "P4", ["P2"]], data["families"])
+
+    def test_an_update_lists_only_what_changed(self):
+        shell, record = "<title>T</title><p>One</p>", self.dir / "published.json"
+        first = page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "2"})
+        record.write_text(json.dumps(first))
+        second = page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "3"})
+        self.assertEqual(page.changed(second, record), (["b.js"], []))
+        (self.dir / "s" / "notes.txt").write_text("mine")
+        with self.assertRaises(SystemExit):
+            page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "3"})
+
+    def test_hebrew_of_another_page_stays_out(self):
+        table = {"One": "\u05d0", "A private question": "\u05d1"}
+        self.assertEqual(page.hebrew(table, "<p>One</p>"), {"One": "\u05d0"})
 
 
 class Family(Base):
