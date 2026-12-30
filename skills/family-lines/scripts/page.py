@@ -86,6 +86,15 @@ def plain(value):
     return [plain(v) for v in value] if isinstance(value, list) else value
 
 
+def addresses(tree, shown):
+    """{title: link} of the sources in shown. Two sources with one title and two links get none, so that no fact opens the wrong record."""
+    found = {}
+    for s in tree.get("sources", {}).values():
+        if s.get("title") in shown:
+            found.setdefault(s["title"], set()).add(s.get("link") or "")
+    return {t: u for t, all_ in found.items() if len(all_) == 1 for u in all_ if re.fullmatch(r"https?://\S+", u)}
+
+
 def from_tree(tree):
     """tree.json in the form that the engine reads."""
     tree = family.spread(plain(tree))
@@ -145,8 +154,9 @@ def from_tree(tree):
             if not any({i, f["with"]} == set(k) for k in families):
                 families[tuple(sorted((i, f["with"]), key=lambda x: sex[x] == "f"))] = []
     events.sort(key=lambda e: re.search(r"\d{4}", e[0])[0])
+    urls = addresses(tree, {f[3] for p in people for f in p["f"]} | {e[2] for e in events})
     return {"people": people, "families": [[*k, v] for k, v in families.items()], "grades": grades,
-            "events": events, "start": [tree["subject"]],
+            "events": events, "start": [tree["subject"]], **({"urls": urls} if urls else {}),
             **({"map": {"places": {k: [plain(k), *v] for k, v in tree["places"].items()}, "trips": []}} if tree.get("places") else {})}
 
 

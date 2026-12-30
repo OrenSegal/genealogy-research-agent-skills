@@ -61,6 +61,7 @@ Put these beside `tree.json`:
 | `flags`, `moves` | `{code:[name of the state, SVG shapes in a box of 24 by 16]}`, `{id:[from code, to code, year, mark]}`. Two small flags on the person's cell. Draw the flag of the state **at that time**, not of today, and leave the move out when the time is too uncertain to choose one |
 | `faces`, `photos` | `{id:['a.jpg',width,height,centre x,centre y,half size]}`, `{id:['a.jpg']}`. Only people the family has named |
 | `clips`, `film` | `[{id,clip,at,who:[ids],en:[title,quote],he:[title,quote]}]`, `{url,slide:{clip:number}}` |
+| `urls` | `{"title of a source":"https://..."}`, so that the source of a fact opens the record. With `--with-living` the links in `tree.json` are there already; the copy without living people has no sources at all. When one title stands for many records, such as a gravestone site, write `"P4 title"` for each person. Give an address only when it opens the record itself, not the front page of an archive |
 | `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
 | `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |
 
@@ -77,7 +78,7 @@ The engine knows years from 1500. The time line starts at the decade of the earl
 - **The original pages**, with a transcription and a translation beside them. The scan is the authority; the machine transcript is a draft a person corrects.
 - **A timeline and a map.** An event in `events` of `tree.json` stands on the timeline once, with everyone in it. A map with a play control, where the family moves across the years, is the thing relatives actually sit and watch.
 - **A confidence mark per person**, visible, not buried in a tooltip. It is derived from the weakest link on their path to the subject, so a well-documented ancestor behind one family-memory link shows as unproven, which is the truth. If the page cannot show that a person is a guess, do not put them on it.
-- **An open-questions page**, with an "I know something" control under each question. The questions are the part relatives can answer; some of them will.
+- **An open-questions page**, with an "I know something" control under each question. Say who the person is to the reader, link the paper that raised the question, and ask for one thing that they may have at home: a photo of a grave, an envelope, a ketubah. The questions are the part relatives can answer; some of them will.
 - **An empty box you can tap.** If a relative knows who belongs in a gap, let them say so from the page.
 
 ## Two audiences, two pages

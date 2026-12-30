@@ -58,6 +58,16 @@ class Page(Base):
         self.assertEqual(data["grades"]["P5"], {"P6": "g"})
         self.assertIn(["P3", "P4", ["P2"]], data["families"])
 
+    def test_a_source_opens_its_record_only_when_the_address_is_safe(self):
+        self.assertEqual(page.from_tree(self.tree)["urls"]["Birth act 41, Bodrogfalva"], "https://example.org/film/1/41")
+        self.tree["sources"]["S1"]["link"] = "javascript:alert(1)"
+        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+        self.tree["sources"]["S1"]["link"] = "https://example.org/film/1/41"
+        self.assertNotIn("example.org", self.build()["tree.js"])
+        self.assertIn("example.org/film/1/41", self.build("--with-living")["tree.js"])
+        self.tree["sources"]["S9"] = {"title": "Birth act 41, Bodrogfalva", "seen": "image", "link": "https://example.org/other"}
+        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+
     def test_an_update_lists_only_what_changed(self):
         shell, record = "<title>T</title><p>One</p>", self.dir / "published.json"
         first = page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "2"})
