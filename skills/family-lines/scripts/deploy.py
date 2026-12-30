@@ -28,7 +28,9 @@ def closed(url, files):
     """True only when the page and each file send a stranger to the sign-in of Cloudflare Access, or answer 401 as gate.js does. Any other answer counts as open."""
     for name in ("", *files):
         try:
-            urllib.request.build_opener(Stay).open(url.rstrip("/") + "/" + urllib.parse.quote(name), timeout=20)
+            # Cloudflare turns away the default name of Python (403, error 1010), and then the answer says nothing about the sign-in
+            ask = urllib.request.Request(url.rstrip("/") + "/" + urllib.parse.quote(name), headers={"User-Agent": "family-lines-deploy-check"})
+            urllib.request.build_opener(Stay).open(ask, timeout=20)
             return False
         except urllib.error.HTTPError as e:
             host = urllib.parse.urlparse(e.headers.get("Location") or "").hostname or ""

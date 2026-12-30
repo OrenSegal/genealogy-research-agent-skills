@@ -85,7 +85,9 @@ class Page(Base):
 
     def test_a_page_goes_up_only_behind_the_sign_in(self):
         def answers(code, where):
-            error = lambda url, timeout: (_ for _ in ()).throw(urllib.error.HTTPError(url, code, "", {"Location": where}, None))
+            def error(ask, timeout):
+                self.assertNotIn("Python", ask.get_header("User-agent"))
+                raise urllib.error.HTTPError(ask.full_url, code, "", {"Location": where}, None)
             return mock.patch.object(deploy.urllib.request, "build_opener", lambda *a: mock.Mock(open=error))
         for code, where, want in ((302, "https://fam.cloudflareaccess.com/cdn-cgi/access/login", True), (302, "https://example.org/", False),
                                   (302, "https://cloudflareaccess.com.example.org/", False), (404, "", False), (403, "https://fam.cloudflareaccess.com/", False)):
