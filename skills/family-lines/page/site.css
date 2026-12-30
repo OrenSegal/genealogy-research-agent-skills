@@ -74,7 +74,7 @@ section.off{position:absolute!important;inset:0 0 auto;width:100%;height:0;paddi
 /* on a phone the whole menu shows, in rows of four */
 @media(max-width:760px){.top .pill:where(:has(a:nth-child(7))){display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.top .pill:where(:has(a:nth-child(7))) a{text-align:center;padding:10px 2px}html:where(:has(.pill a:nth-child(7))){scroll-padding-top:166px}}
 /* on a phone the row of faces scrolls sideways, so the list of everyone comes first */
-@media(max-width:760px){.eyes>select,.eyes>:has(select){order:-1}}
+@media(max-width:760px){.eyes>b,.eyes>select,.eyes>:has(select){order:-1}}
 /* Stories, records and questions: big serif headings, short lines, a lot of air */
 #documents>h2,#known>h2{font-size:clamp(30px,4.6vw,46px)}#documents>.next{margin-top:clamp(56px,8vw,96px)}
 .shorts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(40px,5vw,64px) clamp(28px,6vw,88px);margin-top:36px}

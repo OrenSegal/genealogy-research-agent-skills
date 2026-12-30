@@ -84,7 +84,7 @@ Put these beside `tree.json`:
 | `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
 | `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |
 
-- `papers.json`: stories, and records in their own words. `scripts/papers.py` makes the cards. A text is a string, or `["English", "Hebrew"]`. In a page of your own, `{{STORIES}}` and `{{RECORDS}}` mark the two places.
+- `papers.json`: stories, and records in their own words. The build makes the cards. A text is a string, or `["English", "Hebrew"]`. `more` is flat: `["#p-P3", "English", "Hebrew"]`. In a page of your own, `{{STORIES}}` and `{{RECORDS}}` mark the two places.
 
 ```json
 {"stories": [{"line": "The Almasi line", "color": "#0f4c6b", "t": "The miller who moved", "p": "He sold the mill in 1884.", "src": [["Birth act 41, Bodrogfalva", "d"]], "more": ["#p-P3", "Open his card"]}],
@@ -92,8 +92,8 @@ Put these beside `tree.json`:
               "says": "It names both parents.", "not": "That the family owned the mill.", "src": "Birth act 41, Bodrogfalva"}]}
 ```
 
-  Copy `words` from the record, and always write what it does not prove. A source opens when `urls` has its address, `"P4 title"` too. `tr` with one empty text shows only to readers of the other language.
-- `he.json`: `{English: Hebrew}`. The engine has Hebrew for its own words. `uv run --with playwright python scripts/check_he.py he.json OUT/index.html` lists text with no Hebrew and Hebrew that nothing uses. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
+  Copy `words` from the record, and always write what it does not prove. With `--with-living`, a source opens its record when `tree.json` has the link. The copy without living people has no links, and `urls` in `story.js` does not reach these cards. `tr` with one empty text shows only to readers of the other language.
+- `he.json`: `{English: Hebrew}`. The engine has Hebrew for only part of its own words, so start with `{}` in the file, build, and run `uv run --with playwright python <skill folder>/scripts/check_he.py FOLDER/he.json OUT/index.html`. It opens the page in Chrome and lists text with no Hebrew and Hebrew that nothing uses. Build again after each change. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The built-in shell has no button to change the language. Add the two in your own `page.html`: `<div class="lang"><button data-l="he">` and `data-l="en"`.
 
 The engine knows years from 1500. The time line starts at the decade of the earliest date, or at `from`.
 
