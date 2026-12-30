@@ -1,5 +1,5 @@
 """Offline tests. python3 -m unittest discover -s tests"""
-import copy, contextlib, http.server, io, json, os, re, subprocess, sys, tempfile, threading, time, unittest
+import copy, contextlib, http.server, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest
 import urllib.error, urllib.request, urllib.response
 from pathlib import Path
 from unittest import mock
@@ -91,6 +91,8 @@ class Page(Base):
                                   (302, "https://cloudflareaccess.com.example.org/", False), (404, "", False), (403, "https://fam.cloudflareaccess.com/", False)):
             with answers(code, where):
                 self.assertEqual(deploy.closed("https://x.y.workers.dev", ["tree.js"]), want, (code, where))
+        with answers(401, ""):
+            self.assertTrue(deploy.closed("https://x.y.workers.dev", ["tree.js"]))
         with mock.patch.object(deploy.urllib.request, "build_opener", lambda *a: mock.Mock()):
             self.assertFalse(deploy.closed("https://x.y.workers.dev", []))
         self.build()
@@ -102,6 +104,47 @@ class Page(Base):
                     mock.patch.object(deploy, "upload") as sent:
                 self.assertIn("nothing uploaded", deploy.main())
                 sent.assert_not_called()
+
+    def test_a_gate_that_files_can_go_around_is_not_uploaded(self):
+        config = self.dir / "wrangler.json"
+        good = {"name": "tree", "main": "gate.js", "preview_urls": False, "assets": {"directory": "site", "binding": "ASSETS", "run_worker_first": True}}
+        bad = [{**good, "preview_urls": True}, {**good, "assets": {**good["assets"], "run_worker_first": ["/x"]}}, {**good, "assets": {"directory": "site"}}]
+        for made, sent in ((good, 1), *((b, 0) for b in bad)):
+            config.write_text(json.dumps(made))
+            with mock.patch.object(sys, "argv", ["deploy.py", str(config), "--empty"]), mock.patch.object(deploy, "upload") as up:
+                quiet(deploy.main)
+            self.assertEqual(up.call_count, sent, made)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_the_gate_opens_only_with_the_password(self):
+        (self.dir / "gate.mjs").write_text((SKILL / "hosting" / "gate.js").read_text(encoding="utf-8"), encoding="utf-8")
+        (self.dir / "try.mjs").write_text("""
+import gate from './gate.mjs';
+const files = {fetch: async r => new Response('SECRET ' + new URL(r.url).pathname, {headers: {'Content-Type': 'text/plain'}})};
+const ask = async (password, {path = '/tree.js', method = 'GET', cookie = '', give, tries = true} = {}) => {
+  const body = give === undefined ? undefined : new URLSearchParams({password: give}).toString();
+  const headers = {Cookie: cookie, ...(body === undefined ? {} : {'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': String(body.length)})};
+  const r = await gate.fetch(new Request('https://x.example' + path, {method, headers, body}), {PASSWORD: password, ASSETS: files, TRIES: {limit: async () => ({success: tries})}});
+  return {status: r.status, secret: (await r.text()).includes('SECRET'), cookie: (r.headers.get('Set-Cookie') || '').split(';')[0], to: r.headers.get('Location'), cache: r.headers.get('Cache-Control')};
+};
+const P = 'four plain words here', out = {};
+out.stranger = await ask(P); out.home = await ask(P, {path: '/'}); out.fake = await ask(P, {cookie: '__Host-family=undefined'});
+out.none = await ask(undefined, {method: 'POST', give: ''}); out.short = await ask('short', {method: 'POST', give: 'short'});
+out.wrong = await ask(P, {method: 'POST', give: 'four plain words'}); out.blank = await ask(P, {method: 'POST', give: ''});
+out.many = await ask(P, {method: 'POST', give: P, tries: false});
+out.right = await ask(P, {method: 'POST', give: '  Four plain  words here ', path: '//evil.example/x'});
+out.after = await ask(P, {cookie: 'a=b; ' + out.right.cookie}); out.changed = await ask(P + '!', {cookie: out.right.cookie});
+console.log(JSON.stringify(out));
+""", encoding="utf-8")
+        r = subprocess.run(["node", str(self.dir / "try.mjs")], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual({k: v["status"] for k, v in out.items()}, {"stranger": 401, "home": 401, "fake": 401, "none": 401, "short": 401, "wrong": 401, "blank": 401,
+                                                                     "many": 429, "right": 303, "after": 200, "changed": 401})
+        self.assertEqual([k for k, v in out.items() if v["secret"]], ["after"])
+        self.assertEqual([k for k, v in out.items() if v["cookie"]], ["right"])
+        self.assertTrue(out["right"]["to"].startswith("https://x.example/"))
+        self.assertIn("private", out["after"]["cache"])
 
     def test_an_answer_goes_to_nobody_until_the_reader_chooses(self):
         engine = self.build()["engine.js"]
