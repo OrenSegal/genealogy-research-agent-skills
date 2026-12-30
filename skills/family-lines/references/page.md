@@ -42,7 +42,14 @@ One way that costs nothing for a family: Cloudflare, static files, with Cloudfla
 4. Open the address in a private window. It must ask for an email, and an email that is not on the list must get no code.
 5. `scripts/deploy.py hosting/wrangler.json https://NAME.ACCOUNT.workers.dev` puts up the page, now and at each update. It asks the address as a stranger before and after, and stops when it is open.
 
-The names in the dashboard change. If one is not there, read Cloudflare's own help before you choose something near it. Cloudflare can ask for payment details for the free plan: the owner decides.
+The names in the dashboard change. If one is not there, read Cloudflare's own help before you choose something near it. Cloudflare can ask for payment details for the free plan of Zero Trust: the owner decides.
+
+With no card: `hosting/gate.js` asks for one family password before it sends any file. It has no list of people, so a password that travels lets in whoever has it. A new password signs everyone out. Instead of steps 1 to 4:
+
+1. Add to `hosting/wrangler.json`: `"main": "PATH/hosting/gate.js"`, `"ratelimits": [{"name": "TRIES", "namespace_id": "1001", "simple": {"limit": 10, "period": 60}}]`, and in `assets` also `"binding": "ASSETS", "run_worker_first": true`.
+2. `scripts/deploy.py hosting/wrangler.json --empty`, then wait a minute: the old version can still answer for a moment.
+3. The owner runs `npx wrangler secret put PASSWORD --name NAME` and types a password of 12 characters or more, best as four words. With no password nobody gets in. Capitals and extra spaces do not matter.
+4. In a private window, a wrong password must fail. Then step 5 above.
 
 ## Make it theirs
 
