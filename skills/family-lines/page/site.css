@@ -62,3 +62,30 @@ section.off{position:absolute!important;inset:0 0 auto;width:100%;height:0;paddi
 .mapnote{font-size:14px;padding:6px 10px}}
 @media(max-width:760px) and (max-height:700px){.top{position:static}}
 @media print{.top{position:static;border:0}.hunt,.mine,.tell,#votes,.hello,.theme,.lang,.clans,.layers,.mside,.mapnote,.guide,#people input{display:none!important}section.off{position:static!important;height:auto;visibility:visible;overflow:visible;padding-block:20px!important}section.off *{visibility:visible!important}.pin.mute span{visibility:hidden!important}.world{display:block}}
+
+/* What we know, stories and record cards */
+.gen-row p{margin:0}.gen-row span:last-child{font-variant-numeric:tabular-nums;direction:ltr;text-align:end}
+.gen-row>i{height:26px}.gen-row>i>*{overflow:hidden;font:600 14px/24px var(--text);text-align:center;text-decoration:none}.gen-row>i b{color:light-dark(#fff,#0b2230)}.gen-row>i u{color:#241a00}
+/* seven parts in the menu or more: tighter, and on their own row before they no longer fit */
+.top .pill:where(:has(a:nth-child(7))) a{padding-inline:9px}
+@media(min-width:1001px) and (max-width:1340px){.top:where(:has(.pill a:nth-child(7))) .pill{order:3;flex:1 1 100%;width:auto}.top:where(:has(.pill a:nth-child(7))) .clans{order:4}.top:where(:has(.pill a:nth-child(7))) .hunt{margin-inline-start:auto}html:where(:has(.pill a:nth-child(7))){scroll-padding-top:166px}}
+/* the count on the map reads from left to right in Hebrew too */
+.mapnote b{direction:ltr;unicode-bidi:isolate}
+/* on a phone the whole menu shows, in rows of four */
+@media(max-width:760px){.top .pill:where(:has(a:nth-child(7))){display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.top .pill:where(:has(a:nth-child(7))) a{text-align:center;padding:10px 2px}html:where(:has(.pill a:nth-child(7))){scroll-padding-top:166px}}
+/* on a phone the row of faces scrolls sideways, so the list of everyone comes first */
+@media(max-width:760px){.eyes>b,.eyes>select,.eyes>:has(select){order:-1}}
+/* Stories, records and questions: big serif headings, short lines, a lot of air */
+#documents>h2,#known>h2{font-size:clamp(30px,4.6vw,46px)}#documents>.next{margin-top:clamp(56px,8vw,96px)}
+.shorts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:clamp(40px,5vw,64px) clamp(28px,6vw,88px);margin-top:36px}
+.short .of{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-weight:600;color:var(--soft)}.short .of::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--q)}
+.short h3{font-size:clamp(27px,3.2vw,34px);margin-bottom:12px}.short p{max-width:58ch}.short>p:not([class]){font-size:18px;line-height:1.65}
+.onward a{display:inline-block;padding:10px 0;font-weight:600}.src{margin:0;padding:5px 0;font-size:14px;color:var(--soft)}.src .t{margin-inline-start:4px}
+.recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;margin-top:28px}
+.rec{display:flex;flex-direction:column;padding:clamp(20px,2.6vw,32px);background:var(--card);border-radius:var(--round);scroll-margin-top:150px}.rec h3{margin-bottom:14px}.rec .src{margin-top:auto;padding-top:14px}
+.rec blockquote{margin:0 0 12px;font:500 clamp(21px,2.3vw,25px)/1.45 var(--head);overflow-wrap:anywhere}.rec blockquote[dir=ltr]{text-align:left}.rec blockquote[dir=rtl]{text-align:right}
+.rec mark{padding:0 .15em;border-radius:3px;background:light-dark(#fbe3a1,#6b5215);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.tr{color:var(--soft)}html:lang(he) .only-en,html:lang(en) .only-he{display:none}.rec:target{outline:3px solid var(--gold);outline-offset:3px}
+#questions .q{padding:26px 0}#questions .q h3{font-size:clamp(23px,2.8vw,28px)}#questions .q p{margin-top:8px;font-size:17px}#questions .ask{font-weight:600}
+/* on a phone the fan comes up the page: its colours move under it */
+@media(max-width:760px){#tree-top>.tools{display:contents}#tree-top>.tools>*{margin-bottom:10px}#tree-top>.tools>:not(.eyes):not(.dir){order:1;margin:14px 0 0}}

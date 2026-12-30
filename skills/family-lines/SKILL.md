@@ -76,6 +76,7 @@ Run them with `python3` and the full path of this skill's folder, from the famil
 | `scripts/family.py share tree.json out.ged` | Before anything leaves the machine. `.txt`, `.md`, `.ged` or `.json`, with living people blanked. Beyond close family add `--wide`. One branch, chosen parts, or things blacked out: `references/privacy.md` |
 | `scripts/moving.py add . FOLDER` | Old research comes in. Copies and lists every file, and `report` says what was not read yet |
 | `scripts/page.py . site` | When there is something to show. Builds the family page, with living people hidden. `--wide` works here too |
+| `scripts/check_he.py HE.json PAGE.html` | The page is in two languages. Lists text with no Hebrew and Hebrew that nothing uses |
 | `scripts/deploy.py CONFIG ADDRESS` | The owner wants the page online. Uploads it to Cloudflare only while a stranger is stopped at the sign-in. Read `references/page.md` first |
 | `scripts/lookup.py find WORD` | Before you search by hand: name forms, calendars, record routes and public archives. See `references/lookups.md` |
 | `scripts/archives.py keys` | At the start of a project with US or European lines. Free archive keys, and US town maps with no key |
