@@ -47,9 +47,9 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     """page: a title and the sections. data: {file name: JavaScript}. images: paths, served from img/.
     css: more styles, after the engine's own. fonts: paths, served from fonts/."""
     out = Path(out)
-    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js")
+    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js") + part("you.js")
     files = {"engine.css": part("base.css") + part("page.css") + part("site.css") + css,
-             "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();\n}\n", **data}
+             "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();hello();\n}\n", **data}
     if he:
         files["he.js"] = "window.HEBREW=" + js(hebrew(he, page + engine + "".join(data.values()))) + ";\n"
     head, body = re.match(r"\s*(<title>.*?</title>\s*(?:<meta [^>]*>\s*)*)(.*)", page, re.S).groups()
@@ -84,6 +84,15 @@ def plain(value):
     if isinstance(value, dict):
         return {k: plain(v) for k, v in value.items()}
     return [plain(v) for v in value] if isinstance(value, list) else value
+
+
+def addresses(tree, shown):
+    """{title: link} of the sources in shown. Two sources with one title and two links get none, so that no fact opens the wrong record."""
+    found = {}
+    for s in tree.get("sources", {}).values():
+        if s.get("title") in shown:
+            found.setdefault(s["title"], set()).add(s.get("link") or "")
+    return {t: u for t, all_ in found.items() if len(all_) == 1 for u in all_ if re.fullmatch(r"https?://\S+", u)}
 
 
 def from_tree(tree):
@@ -145,8 +154,9 @@ def from_tree(tree):
             if not any({i, f["with"]} == set(k) for k in families):
                 families[tuple(sorted((i, f["with"]), key=lambda x: sex[x] == "f"))] = []
     events.sort(key=lambda e: re.search(r"\d{4}", e[0])[0])
+    urls = addresses(tree, {f[3] for p in people for f in p["f"]} | {e[2] for e in events})
     return {"people": people, "families": [[*k, v] for k, v in families.items()], "grades": grades,
-            "events": events, "start": [tree["subject"]],
+            "events": events, "start": [tree["subject"]], **({"urls": urls} if urls else {}),
             **({"map": {"places": {k: [plain(k), *v] for k, v in tree["places"].items()}, "trips": []}} if tree.get("places") else {})}
 
 

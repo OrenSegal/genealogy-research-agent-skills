@@ -1,6 +1,6 @@
 """Offline tests. python3 -m unittest discover -s tests"""
 import copy, contextlib, http.server, io, json, os, re, subprocess, sys, tempfile, threading, time, unittest
-import urllib.request, urllib.response
+import urllib.error, urllib.request, urllib.response
 from pathlib import Path
 from unittest import mock
 
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import archives, catalog, family, gedcom, lookup, moving, page, readings, vendor  # noqa: E402
+import archives, catalog, deploy, family, gedcom, lookup, moving, page, readings, vendor  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -58,6 +58,16 @@ class Page(Base):
         self.assertEqual(data["grades"]["P5"], {"P6": "g"})
         self.assertIn(["P3", "P4", ["P2"]], data["families"])
 
+    def test_a_source_opens_its_record_only_when_the_address_is_safe(self):
+        self.assertEqual(page.from_tree(self.tree)["urls"]["Birth act 41, Bodrogfalva"], "https://example.org/film/1/41")
+        self.tree["sources"]["S1"]["link"] = "javascript:alert(1)"
+        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+        self.tree["sources"]["S1"]["link"] = "https://example.org/film/1/41"
+        self.assertNotIn("example.org", self.build()["tree.js"])
+        self.assertIn("example.org/film/1/41", self.build("--with-living")["tree.js"])
+        self.tree["sources"]["S9"] = {"title": "Birth act 41, Bodrogfalva", "seen": "image", "link": "https://example.org/other"}
+        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+
     def test_an_update_lists_only_what_changed(self):
         shell, record = "<title>T</title><p>One</p>", self.dir / "published.json"
         first = page.build(self.dir / "s", shell, {"a.js": "1", "b.js": "2"})
@@ -72,6 +82,36 @@ class Page(Base):
         site = self.build()
         for n in ("index.html", "engine.css"):
             self.assertNotRegex(site[n].replace("http://www.w3.org", ""), r"https?://", n)
+
+    def test_a_page_goes_up_only_behind_the_sign_in(self):
+        def answers(code, where):
+            error = lambda url, timeout: (_ for _ in ()).throw(urllib.error.HTTPError(url, code, "", {"Location": where}, None))
+            return mock.patch.object(deploy.urllib.request, "build_opener", lambda *a: mock.Mock(open=error))
+        for code, where, want in ((302, "https://fam.cloudflareaccess.com/cdn-cgi/access/login", True), (302, "https://example.org/", False),
+                                  (302, "https://cloudflareaccess.com.example.org/", False), (404, "", False), (403, "https://fam.cloudflareaccess.com/", False)):
+            with answers(code, where):
+                self.assertEqual(deploy.closed("https://x.y.workers.dev", ["tree.js"]), want, (code, where))
+        with mock.patch.object(deploy.urllib.request, "build_opener", lambda *a: mock.Mock()):
+            self.assertFalse(deploy.closed("https://x.y.workers.dev", []))
+        self.build()
+        config = self.dir / "wrangler.json"
+        config.write_text('{"name": "tree", "assets": {"directory": "site"}}')
+        self.assertEqual({Path(n).suffix for n in deploy.probes(self.dir / "site")}, {".html", ".css", ".js"})
+        for url in ("https://tree.me.workers.dev", "https://other.me.workers.dev", "http://tree.me.workers.dev"):
+            with mock.patch.object(sys, "argv", ["deploy.py", str(config), url]), mock.patch.object(deploy, "closed", lambda *a: False), \
+                    mock.patch.object(deploy, "upload") as sent:
+                self.assertIn("nothing uploaded", deploy.main())
+                sent.assert_not_called()
+
+    def test_an_answer_goes_to_nobody_until_the_reader_chooses(self):
+        engine = self.build()["engine.js"]
+        self.assertEqual(set(re.findall(r"wa\.me/[^`$]*", engine)), {"wa.me/?text="})
+
+    def test_each_relation_of_the_reader_has_its_hebrew(self):
+        near = re.search(r"NEAR=(\{.*?\});", page.part("you.js"), re.S)[1]
+        words = ["Your " + q[1:-1] for q in re.findall(r"""'[^']*'|"[^"]*\"""", near) if re.match(r"[a-z]", q[1:])]
+        self.assertGreater(len(words), 25)
+        self.assertEqual([w for w in words if f"'{w}':" not in page.part("lang.js") and f'"{w}":' not in page.part("lang.js")], [])
 
     def test_settings_change_the_page_and_a_wrong_one_stops_it(self):
         home = self.file().parent

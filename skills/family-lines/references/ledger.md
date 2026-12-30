@@ -147,6 +147,7 @@ People hold their own facts. Links are separate, because the grade, the reason a
 ```
 
 - `seen` is what was really opened: `image`, `index` (also a transcript or a book), `told`, `compiled` (an online tree or family history). It caps the grade: A needs an image, B needs an image or an index.
+- **A search result is not a source.** The few words that a search engine shows under a link are a lead, not `index`: they can be old, cut, or from another person on the same page. Open the page. If it does not open, log the search with `--status blocked`, and give no fact that source.
 - A source has a `link`, or `held_by` with who has the paper.
 - `status`: `dead`, `living` or `unknown`. Unknown is treated as living, unless a death, a birth or a child's birth shows otherwise. A guess never does.
 - `date` stays as the record gives it. `1884-05-03`, `1884` and `about 1884`, `before 1884`, `between 1884 and 1886` are understood. Other words are kept and shown as written.

@@ -15,6 +15,7 @@ The text of this skill is in our own words, from our own project's method and lo
 | [nachoiacovino/skills `skills/paper-trail`](https://github.com/nachoiacovino/skills/tree/main/skills/paper-trail) | Nacho Iacovino | MIT | Yes, with the notice |
 | [sliday/genealogy-research](https://github.com/sliday/genealogy-research) | Stas Kulesh | MIT | Yes, with the notice. Parts credit MIT `emaynard/claude-family-history-research-skill` |
 | [ItIsCuthNotCup/genealogy-agent-skills](https://github.com/ItIsCuthNotCup/genealogy-agent-skills) | Jacob Cuthbertson | Apache-2.0 + NOTICE | Yes, with the licence, the NOTICE and a note of changes |
+| [tballard34/family-tree-template](https://github.com/tballard34/family-tree-template) | Trent Ballard | MIT | Yes, with the notice. Ideas only: a fact links to its record, and a question names one thing to look for at home |
 | [anihakutin/genealogy-research-skill](https://github.com/anihakutin/genealogy-research-skill) | anihakutin | **None found** | **No.** Link and restate ideas only |
 | [Tracery-Genealogy/genealogy-toolkit](https://github.com/Tracery-Genealogy/genealogy-toolkit) | Carsten Hood | MIT | Yes, with the notice |
 | [grod220/genealogy-harness](https://github.com/grod220/genealogy-harness) | Gabriel Rodriguez | MIT | Yes, with the notice |
