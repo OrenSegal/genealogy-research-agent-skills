@@ -5,6 +5,10 @@ const SEX=new Map([...P.flatMap(p=>{const m=/^(?:twin )?(?:(son|brother|husband|
 const BYWED='Related to you through a marriage';let side_;const yours=i=>you&&side_(i);
 const besides=()=>side_=once(i=>{if(i===you)return T('This is you');const r=relate(you,i);if(!r)return'';const u=r.top,near=u<0?r.ids.length===2&&NEAR.w:!/^Half/.test(r.t)&&NEAR[[u,r.ids.length-1-u]];
 return near?T('Your '+(near[SEX.get(i)??2]||near[0]).replace(/ \(.*/,m=>lang==='he'?m:'')):u<0?T(BYWED):`${T('Related to you:')} ${T(u>0&&u===r.ids.length-1?relOf(pathOf(i,you)):r.t)}`});
+// In your own fan a line such as "twin of" gives way to what the person is to you. Years stay
+P.forEach(p=>p.side=()=>you&&eye===you&&!/\d/.test(p.y)&&(pathOf(p.id,you)?.length??9)<4?yours(p.id):'');
+// A parent of the reader who is not in the tree is a question that the reader can answer
+const gap=()=>{const u=you&&eye===you&&dir==='up'&&UP[you],t=u&&(!u[0]?'Your father is not here yet.':!u[1]?'Your mother is not here yet.':'');return t?`<span>${T(t)} <a ${wa(about(T('About the family tree:'),T(t),T('This is what I know:')))}>${T('Tell us')}</a></span>`:''};
 const known_=i=>i&&$p(i)&&!veiled(i),keep=v=>{try{localStorage.you=v;return localStorage.you===v}catch{return false}},kept=()=>{try{return localStorage.you||''}catch{return null}};
 // Everything that starts from a person starts from the reader
 const adopt=i=>{you=i;besides();if(!i){me=START[0];eye='c';dir='up';return}
@@ -20,7 +24,7 @@ HELLO.addEventListener('cancel',e=>{e.preventDefault();if(you)HELLO.close();else
 const ask=()=>{const s=tree.querySelector('svg').cloneNode(true);s.querySelectorAll('text,image,use,.mv,svg').forEach(x=>x.remove());s.querySelectorAll('[tabindex]').forEach(x=>x.removeAttribute('tabindex'));s.setAttribute('viewBox','-560 -580 1120 580');s.setAttribute('preserveAspectRatio','xMidYMax meet');HELLO.querySelector('.rise').replaceChildren(s);HELLO.showModal();HELLO.scrollTop=0;HELLO.querySelector('input').focus()};
 const drawHello=()=>{const b=TOP.querySelector('.mine');if(!HELLO)return;b.hidden=false;b.innerHTML=you?`${av(you)}<span>${short($p(you)).split(' ')[0]}</span>`:`<span>${T('Who are you?')}</span>`;b.setAttribute('aria-label',you?`${T('You are')} ${nam($p(you))}. ${T('Change')}`:T('Who are you?'));
 const t=(c,x)=>HELLO.querySelector(c).textContent=x;t('.tongue',lang==='he'?'English':'עברית');t('.from',H1.textContent);t('h2',T('Who are you?'));t('.why',T('Write your name, and the tree opens from your side. Only this device remembers it.'));t('.pass',T('Just looking'));HELLO.querySelector('input').placeholder=T('Your name');HELLO.querySelector('.tongue').hidden=!document.querySelector('.lang');
-[...Object.values(NEAR).flat().map(x=>'Your '+x),'Start in','No event before this year.','This is you','Related to you:',BYWED,'The way to you','You are','Change','That name is not here yet. You can look around, and tell the family.','I am','My answer:','How I know:','This is what I know:','About the family tree:','Answer on WhatsApp','Copy the question','Which one is right?','I know something else'].forEach(T)};
+[...Object.values(NEAR).flat().map(x=>'Your '+x),'Your father is not here yet.','Your mother is not here yet.','Tell us','Send this answer','Start in','No event before this year.','This is you','Related to you:',BYWED,'The way to you','You are','Change','That name is not here yet. You can look around, and tell the family.','I am','My answer:','How I know:','This is what I know:','About the family tree:','Answer on WhatsApp','Copy the question','Which one is right?','I know something else'].forEach(T)};
 TOP.querySelector('.mine').addEventListener('click',()=>ask());
 if(HELLO&&known_(kept()))adopt(kept());
 // A link to a person or a view opens what it says. With no storage the start would come back each time, so then only the button asks

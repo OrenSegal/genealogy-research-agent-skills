@@ -5,7 +5,7 @@ const btn=(id,cls,css,body)=>{const p=$p(id);return`<g class="w${cls}" role="but
 const cell=(id,g,a,b,q)=>{const p=$p(id);let A=a*flip,B=b*flip;if(A>B)[A,B]=[B,A];
 const mid=(A+B)/2,rm=(R[g-1]+R[g])/2,arc=(B-A)*Math.PI/180*rm,th=R[g]-R[g-1],flat=arc>=84,W=(flat?arc:th)-14,H=(flat?th:arc)-8,face=FACE[id],mv=p.mv?.()||'',C=mv?37:44,D=face?C+2:0,E=mv?24:0;
 const wd=(t,z)=>t.length*z*.52,fit=(t,z,w)=>t.split(' ').reduce((l,x)=>{const n=l.length-1;if(n>=0&&wd(l[n]+' '+x,z)<=w)l[n]+=' '+x;else l.push(x);return l},[]);
-const name=nam(p).replace(/ \(.*?\)/g,''),sub=g>5&&lang==='en'?'':p.l||T(p.y);let z=[0,23,20,17,15.5,14,14][g],ls,sl,zs;
+const name=nam(p).replace(/ \(.*?\)/g,''),sub=g>5&&lang==='en'?'':p.side?.()||p.l||T(p.y);let z=[0,23,20,17,15.5,14,14][g],ls,sl,zs;
 for(;;z-=.5){zs=Math.min(13,z-1.5);ls=fit(name,z,W);sl=!sub?[]:p.l?[sub]:fit(sub,zs,W-8);if(z<=11||([...ls].every(l=>wd(l,z)<=W)&&sl.every(l=>wd(l,zs)<=W)&&ls.length*z*1.1+sl.length*zs*1.15+D+E<=H))break}
 const h=ls.length*z*1.1+sl.length*zs*1.15+D+E,rot=flat?mid:mid<0?mid+90:mid-90;let y=-h/2+D;
 const line=(t,z,k,c='')=>{y+=z*k;return`<tspan${c} x="0" y="${(y-z*.24).toFixed(1)}" font-size="${z}">${t}</tspan>`};
