@@ -123,6 +123,7 @@ A mystery card carries: the question in one line, its priority, its era and regi
 - Stamp reviewed text with a hash of itself. Any later edit withholds it until it is reviewed again.
 - Scan the built output for contact details, identifiers and living relatives' names, and have the build fail rather than warn.
 - Block a photograph from publishing until its metadata is stripped.
+- Before a scan goes on a page, write down in the source who holds it and what they allow: the family's own paper, free to show, or link only. An archive that lets you read an image does not always let you copy it. When it is not clear, show your transcription and a link to the original.
 - Put a relative's submission (a document, a correction, a new person) in quarantine until someone reviews it. A page that writes straight into the tree is a page that will be vandalised, or worse, politely filled with guesses.
 - Write the living-status check twice, independently, and compare the two. It is the one check whose failure cannot be taken back.
 
