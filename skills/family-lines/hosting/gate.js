@@ -1,7 +1,7 @@
 // One family password in front of every file of the page, on Cloudflare Workers. It needs no card and no Zero Trust.
 // PASSWORD is a secret of the Worker. With no password, or a short one, nobody gets in. A new password signs everyone out.
 const SHORTEST = 12, DAYS = 180, COOKIE = '__Host-family';
-const HEAD = {'Cache-Control': 'private, no-cache', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'};
+const HEAD = {'Cache-Control': 'private, no-cache', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'Strict-Transport-Security': 'max-age=31536000'};
 // a phone adds capitals and spaces by itself
 const plain = s => String(s ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -25,6 +25,9 @@ input,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:6
 
 export default {
   async fetch(request, env) {
+    // never ask for the password on a line that others can read. localhost is for a test on your own computer
+    const at = new URL(request.url);
+    if (at.protocol === 'http:' && at.hostname !== 'localhost') return new Response(null, {status: 308, headers: {...HEAD, Location: 'https:' + at.href.slice(5)}});
     const password = plain(env.PASSWORD);
     if (password.length < SHORTEST) return door(401, 'הדף עוד לא פתוח.', 'This page is not open yet.');
     const pass = await sign(password, 'signed in');
@@ -36,8 +39,7 @@ export default {
       let given = '';
       try { given = plain((await request.formData()).get('password')); } catch { return door(400); }
       if (!same(await sign(given || ' ', 'signed in'), pass)) return door(401, 'הסיסמה לא נכונה.', 'That is not the password.');
-      const url = new URL(request.url);
-      return new Response(null, {status: 303, headers: {...HEAD, Location: url.origin + url.pathname + url.search, 'Set-Cookie': `${COOKIE}=${pass}; Path=/; Max-Age=${DAYS * 86400}; Secure; HttpOnly; SameSite=Lax`}});
+      return new Response(null, {status: 303, headers: {...HEAD, Location: at.origin + at.pathname + at.search, 'Set-Cookie': `${COOKIE}=${pass}; Path=/; Max-Age=${DAYS * 86400}; Secure; HttpOnly; SameSite=Lax`}});
     }
     if (!same(had, pass)) return door(401);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, {status: 405, headers: HEAD});
