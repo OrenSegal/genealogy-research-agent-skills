@@ -8,7 +8,7 @@ The research is for the family, not for the researcher. A log nobody opens has n
 
 OUT is a folder: a small `index.html`, `engine.css`, `engine.js`, the data files and `img/`. Publish the whole folder the first time. After that send only the files with a new date, because the build rewrites just what changed; `changed()` in `page.py` compares with a saved record if you call `build()` from your own script. Do not read or paste the built files: that is what makes an update expensive.
 
-The page asks nothing of the internet: no web fonts, no scripts, no counters. Nobody learns that a relative opened it. It prints on landscape paper, the fan on the first sheet.
+The page asks nothing of the internet: no web fonts, no scripts, no counters. Nobody learns that a relative opened it. Only a tap on a link leaves it: a source, or an answer by WhatsApp. It prints on landscape paper, the fan on the first sheet.
 
 ## The map
 
@@ -22,9 +22,27 @@ The outline that comes with the page covers Europe, the Mediterranean, the Near 
 
 The address keeps what is on the screen, and the back button works. `#map?year=1929` opens the map in that year. `line`, `place`, `who`, `journey` and `person` work in the same way. The addresses hold ids and not names.
 
+## Who is reading, and how they answer
+
+When nobody is hidden on the page, the first visit asks "Who are you?". The reader writes a name, and the fan, the relatives and the words of each card turn to their side: "Your great-grandmother". The answer stays on their device, "Just looking" is always there, and the button in the bar changes it. The start offers only people with no date of death. A copy that hides living people does not ask. An address that opens a person or a view skips the start.
+
+Each question has a button that opens WhatsApp with the question and the reader's name in the text. There is no phone number in the page: the reader chooses who gets it. Copy is the second way.
+
+`doubts` shows a fact with two versions, and a tap sends the version that the reader knows. The page counts nothing. Write each answer in the tree as told by that person, with the date, beside the other versions. Ten relatives who heard one story are one source, and no number of them beats a record. Word a question for the person's children: ask for a year, and do not point at what an odd date could mean.
+
 ## Put it on the web
 
 OUT is plain files, so any host for static files can serve it, and it also opens from a folder with no server. Before you upload, ask the owner who may see it. On most free hosts, anyone with the address can open the page. If it shows living people, use a host that asks for a password or a sign-in. A hard address is not protection. The page asks search engines not to list it, and that is not protection either.
+
+One way that costs nothing for a family: Cloudflare, static files, with Cloudflare Access in front. A relative types an email and gets a code. The owner does the steps that need the account.
+
+1. `npx wrangler login`. In the private project write `hosting/wrangler.json`: `{"name": "NAME", "compatibility_date": "2026-01-01", "workers_dev": true, "preview_urls": false, "assets": {"directory": "../OUT"}}`.
+2. `scripts/deploy.py hosting/wrangler.json --empty` puts up an empty page.
+3. In the dashboard: Zero Trust, add **One-time PIN** as a login method. Then on the Worker, protect **all traffic**, with one rule: Include, Emails, and the list of relatives. A rule on the login method alone lets in everybody. The list of emails stays there, never in the project.
+4. Open the address in a private window. It must ask for an email, and an email that is not on the list must get no code.
+5. `scripts/deploy.py hosting/wrangler.json https://NAME.ACCOUNT.workers.dev` puts up the page, now and at each update. It asks the address as a stranger before and after, and stops when it is open.
+
+The names in the dashboard change. If one is not there, read Cloudflare's own help before you choose something near it. Cloudflare can ask for payment details for the free plan: the owner decides.
 
 ## Make it theirs
 
@@ -61,6 +79,7 @@ Put these beside `tree.json`:
 | `flags`, `moves` | `{code:[name of the state, SVG shapes in a box of 24 by 16]}`, `{id:[from code, to code, year, mark]}`. Two small flags on the person's cell. Draw the flag of the state **at that time**, not of today, and leave the move out when the time is too uncertain to choose one |
 | `faces`, `photos` | `{id:['a.jpg',width,height,centre x,centre y,half size]}`, `{id:['a.jpg']}`. Only people the family has named |
 | `clips`, `film` | `[{id,clip,at,who:[ids],en:[title,quote],he:[title,quote]}]`, `{url,slide:{clip:number}}` |
+| `doubts` | `[{who:id,ask:'When was Dana born?',say:[['1910','title of the source','d'/'f'/'g'],['1912','another source','d']]}]`. One version alone makes it an open question |
 | `urls` | `{"title of a source":"https://..."}`, so that the source of a fact opens the record. With `--with-living` the links in `tree.json` are there already; the copy without living people has no sources at all. When one title stands for many records, such as a gravestone site, write `"P4 title"` for each person. Give an address only when it opens the record itself, not the front page of an archive |
 | `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
 | `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |

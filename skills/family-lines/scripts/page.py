@@ -47,9 +47,9 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     """page: a title and the sections. data: {file name: JavaScript}. images: paths, served from img/.
     css: more styles, after the engine's own. fonts: paths, served from fonts/."""
     out = Path(out)
-    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js")
+    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js") + part("you.js")
     files = {"engine.css": part("base.css") + part("page.css") + part("site.css") + css,
-             "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();\n}\n", **data}
+             "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();hello();\n}\n", **data}
     if he:
         files["he.js"] = "window.HEBREW=" + js(hebrew(he, page + engine + "".join(data.values()))) + ";\n"
     head, body = re.match(r"\s*(<title>.*?</title>\s*(?:<meta [^>]*>\s*)*)(.*)", page, re.S).groups()
