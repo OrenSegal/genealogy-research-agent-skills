@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "family-lines"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(SKILL / "scripts"), str(ROOT / "tools")]
-import archives, catalog, deploy, family, gedcom, lookup, moving, page, readings, vendor  # noqa: E402
+import archives, catalog, deploy, family, gedcom, lookup, moving, page, papers, readings, vendor  # noqa: E402
 
 TREE = json.loads((ROOT / "examples" / "tree.json").read_text(encoding="utf-8"))
 
@@ -139,10 +139,46 @@ class Page(Base):
 
     def test_the_page_says_what_is_proven_and_asks_only_about_people_it_may_name(self):
         html = self.build()["index.html"]
-        self.assertIn("named of 2<", html)
+        self.assertIn("<p>Parents</p><i><b style=\"width:50.00%\">1</b></i><span>1 / 2</span>", html)
         self.assertIn("Who were the parents of Peter Almasi?", html)
         self.assertNotIn("parents of Living", html)
         self.assertNotIn("parents of Private", self.build("--wide")["index.html"])
+
+    TOLD = {"stories": [{"line": "Almasi", "color": "#123456", "t": ["The mill", "הטחנה"], "p": "He sold it.", "src": [["Birth act 41, Bodrogfalva", "d"], ["P4 Stone", "f"]], "more": ["#p-P3", "His card"]}],
+            "records": [{"id": "b", "t": "A birth", "lang": "yi", "words": "<mark>Mor</mark>", "tr": ["Born: Mor", ""], "says": "Two parents.", "not": ["Who paid.", "מי שילם."], "src": "Letter"}]}
+
+    def test_stories_and_records_are_a_part_of_the_page_only_when_there_are_some(self):
+        self.assertNotIn(">Stories</a>", self.build()["index.html"])
+        (self.dir / "papers.json").write_text(json.dumps(self.TOLD), encoding="utf-8")
+        html = self.build()["index.html"]
+        for part in (">Stories</a>", '<article class="rec" id="r-b">', 'dir="rtl"><mark>', "<b>What it does not prove:</b> Who paid.", '<a href="#p-P3">His card</a>'):
+            self.assertIn(part, html)
+        self.assertNotIn("{{", html)
+        self.assertIn('href="https://example.org/film/1/41">Birth act 41', self.build("--with-living")["index.html"])
+        (self.dir / "papers.json").write_text(json.dumps(self.TOLD).replace("He sold it", "Dana sold it"), encoding="utf-8")
+        with mock.patch.object(sys, "argv", ["page.py", str(self.dir), str(self.dir / "site")]):
+            self.assertEqual(quiet(page.main)[0], 1)
+
+    def test_a_source_opens_its_record_and_a_missing_translation_is_not_hidden(self):
+        he = {"Stone": "מצבה"}
+        p = papers.Papers({"P4 Stone": "https://example.org/4"}, he, ["P4"])
+        en, hebrew = p.source("P4 Stone", "f")
+        self.assertIn('href="https://example.org/4">Stone</a> <span class="t f">Told by family<', en)
+        self.assertIn(">מצבה</a>", hebrew)
+        self.assertEqual(p.source("P5 Stone"), "P5 Stone")  # not a person of this tree, so it is part of the name
+        self.assertIsInstance(p.source("Letter", "d"), str)
+        p.story(self.TOLD["stories"][0])
+        self.assertEqual(he["The mill"], "הטחנה")
+        with self.assertRaises(SystemExit):
+            papers.Papers({"x": 'javascript:alert("1")'}).source("x")
+
+    def test_a_filmed_quote_must_be_in_the_transcript(self):
+        text = "[01:10] We left, at night. [01:20] Then the train came."
+        clip = lambda q, at="01:10": [{"id": "c", "clip": 1, "at": at, "en": ["t", q]}]
+        papers.quotes(clip("We left at night… the train came"), lambda _: text)
+        for wrong in (clip("the train came… We left"), clip("We left", "09:99"), clip("We stayed")):
+            with self.subTest(wrong), self.assertRaises(SystemExit):
+                papers.quotes(wrong, lambda _: text)
 
     def test_the_map_knows_only_the_places_of_people_that_it_may_show(self):
         self.tree["places"]["Hiddenham"] = [51.5, 0.1]

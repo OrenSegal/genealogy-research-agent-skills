@@ -51,7 +51,7 @@ Ask the owner what the page is for, then write `page.json` beside `tree.json`. E
 | Key | What it does |
 |---|---|
 | `title` | The heading. Without it: the surnames of the nearest ancestors that can be shown |
-| `sections` | Which parts, in this order: `tree`, `map`, `people`, `known`, `relatives`, `related`, `branches`, `timeline`. `tree` is always there. `map` shows only when a place has coordinates |
+| `sections` | Which parts, in this order: `tree`, `map`, `people`, `known`, `relatives`, `related`, `branches`, `timeline`, `stories`. `tree` is always there. `stories` shows only with a `papers.json`. `map` shows only when a place has coordinates |
 | `words` | `{"timeline": ["heading", "text under it"]}` for any section |
 | `accent` | One dark colour, `#2f5d3a`, for the buttons and the year line. The dark theme gets a lighter one by itself |
 | `lines` | The colours of the family lines, in turn. Give six, or they repeat |
@@ -84,11 +84,22 @@ Put these beside `tree.json`:
 | `loose` | `{of:id, title, ids}` for relatives whose exact link is not known |
 | `branches`, `heads`, `eyes`, `circle`, `pair`, `eras`, `lands`, `words`, `from` | which people, wars, countries, phrases and first year the page offers first. Each has a default |
 
-- `he.json`: `{English: Hebrew}`. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
+- `papers.json`: stories, and records in their own words. `scripts/papers.py` makes the cards. A text is a string, or `["English", "Hebrew"]`. In a page of your own, `{{STORIES}}` and `{{RECORDS}}` mark the two places.
+
+```json
+{"stories": [{"line": "The Almasi line", "color": "#0f4c6b", "t": "The miller who moved", "p": "He sold the mill in 1884.", "src": [["Birth act 41, Bodrogfalva", "d"]], "more": ["#p-P3", "Open his card"]}],
+ "records": [{"id": "birth", "t": "A birth in the mill", "lang": "hu", "words": "Született <mark>Almasi Mor</mark>", "tr": ["Born: Mor Almasi", "נולד: מור אלמאשי"],
+              "says": "It names both parents.", "not": "That the family owned the mill.", "src": "Birth act 41, Bodrogfalva"}]}
+```
+
+  Copy `words` from the record, and always write what it does not prove. A source opens when `urls` has its address, `"P4 title"` too. `tr` with one empty text shows only to readers of the other language.
+- `he.json`: `{English: Hebrew}`. The engine has Hebrew for its own words. `uv run --with playwright python scripts/check_he.py he.json OUT/index.html` lists text with no Hebrew and Hebrew that nothing uses. Build with `--lang he` to open in Hebrew; names come from `name_he` in the tree. The page then needs the two language buttons: `<div class="lang"><button data-l="he">` and `data-l="en"`.
 
 The engine knows years from 1500. The time line starts at the decade of the earliest date, or at `from`.
 
 `story.js`, `page.html` and `he.json` are yours and may hold HTML. Text from `tree.json` is always shown as plain text. A tree of 4,000 people opened in about a second on a laptop.
+
+A project with its own build calls the same parts: `page.build()` for the site, `page.single()` for one private research page, `papers.Papers(...).fill()` for the cards, `papers.bars()` for "What we know", and `papers.quotes()`, which stops the build when a filmed quote or its time is not in the transcript. Keep only facts, words, photos and settings in that project.
 
 ## What earns its place
 

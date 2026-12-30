@@ -6,7 +6,7 @@
   page.py FOLDER OUT --with-living   everyone, with sources. For the family's own eyes
 
 Optional in FOLDER: page.json (title, sections, colours, fonts), page.css (your own styles), fonts/,
-page.html (a title and the sections, in place of page/shell.html), story.js (events, map, photos),
+page.html (a title and the sections, in place of page/shell.html), story.js (events, map, photos), papers.json (stories, records),
 he.json (Hebrew), img/. All in references/page.md. A project with its own data calls build() instead. These files go out as written: only tree.json is filtered. The build stops when
 one has the name of a living person, but it cannot see who is in a photo. Files that did not change are left alone, so an update can send only the
 rest: changed() lists them. Python 3.10+, no packages, no network.
@@ -20,10 +20,11 @@ import sys
 from pathlib import Path
 
 import family
+import papers
 
 ENGINE = Path(__file__).resolve().parent.parent / "page"
 SECTIONS = {"tree": ("tree-top", "Tree"), "map": ("map", "Map"), "people": ("people", "People"), "known": ("known", "What we know"), "relatives": ("circle", "Relatives"),
-            "related": ("related", ""), "branches": ("branches", ""), "timeline": ("timeline", "Timeline")}
+            "related": ("related", ""), "branches": ("branches", ""), "timeline": ("timeline", "Timeline"), "stories": ("documents", "Stories")}
 SETTINGS = {"title": str, "sections": list, "words": dict, "accent": str, "lines": list, "fonts": dict, "round": int}
 HUES = 7
 part = lambda name: (ENGINE / name).read_text(encoding="utf-8")
@@ -40,7 +41,9 @@ def hebrew(table, text):
     flat = lambda t: re.sub(r"<\w+ [^>]*>", "<#", t)
     plain = text.replace("\\'", "'")
     both = flat(plain) + plain
-    return {k: v for k, v in table.items() if re.sub(r"<\d+>", "<#", k) in both}
+    # the engine joins these labels as it runs, so their text stands nowhere
+    joined = re.compile(r"Ancestor(?: \(woman\))?, generation \d+")
+    return {k: v for k, v in table.items() if re.sub(r"<\d+>", "<#", k) in both or joined.fullmatch(k)}
 
 
 def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
@@ -69,6 +72,16 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
         if not f.exists() or f.read_bytes() != content:
             family.save(f, content)
     return {n: hashlib.sha256(c).hexdigest()[:16] for n, c in files.items()}
+
+
+def single(text, he=None, lang="en"):
+    """One private file with no engine, only its styles and its two languages: for a research page. text: a title, a body and one <script>."""
+    cut = text.index("<script>")
+    head, body = re.match(r"\s*(<title>.*?</title>)(.*)", text[:cut], re.S).groups()
+    words = part("lang.js")
+    script = ("window.HEBREW=" + js(hebrew(he, text + words)) + ";\n" if he else "") + words + text[cut + 8:text.rindex("</script>")] + f"setLang('{lang}');"
+    return (f'<!DOCTYPE html>\n<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}"><head><meta charset="utf-8">{head}<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<style>{part("base.css")}{part("page.css")}</style></head><body>{body}<script>{{\n{script}\n}}</script></body></html>\n')
 
 
 def changed(files, record):
@@ -221,14 +234,6 @@ def known(tree):
     level, holds, weak = family.proven(tree)
     hidden = {p["id"] for p in tree["people"] if p.get("living")}  # as blanked by family.shareable()
     by = {p["id"]: p for p in tree["people"]}
-    names = ["Parents", "Grandparents", "Great-grandparents"]
-    rows = []
-    for n in range(1, min(max(level.values(), default=0), 8) + 1):
-        here = [i for i in level if level[i] == n]
-        sure = sum(holds[i] for i in here)
-        name = names[n - 1] if n < 4 else f"{n - 2} times great-grandparents"
-        rows.append(f'<div class="gen-row"><span>{name}</span><i><b style="width:{100 * sure / 2 ** n:.2f}%"></b><u style="width:{100 * (len(here) - sure) / 2 ** n:.2f}%"></u></i>'
-                    f"<span>{sure} proven, {len(here)} named of {2 ** n}</span></div>")
     asked = {}
     for _, _, x in sorted(weak, key=lambda w: (w[1], -w[0])):
         if not {x["child"], x["parent"]} & hidden:
@@ -238,11 +243,10 @@ def known(tree):
     cards = [f'<div class="q"><h3>Who were the parents of {text(i)}?</h3><p>We have '
              + " and ".join(f"{text(x['parent'])} ({say[x['grade']]})" for x in xs) + ". A paper, a photo or a memory could settle it.</p></div>"
              for i, xs in list(asked.items())[:6]]
-    return (f'<div class="gens">{"".join(rows)}</div>' + '<p class="known-key"><span><i class="b"></i>Proven by a record, all the way down</span><span><i class="n"></i>Named, not proven</span>'
-            "<span><i></i>Not known</span></p>" + (f'<div id="questions">{"".join(cards)}</div>' if cards else ""))
+    return papers.bars(level, holds) + (f'<div id="questions">{"".join(cards)}</div>' if cards else "")
 
 
-def shell(tree, made):
+def shell(tree, made, stories=False):
     """The sections in the order that page.json gives. The engine draws into all of them, so the others are hidden, not left out."""
     pieces = dict(re.findall(r"<!--(\w+)-->\n(.*?)(?=<!--|<aside)", part("shell.html"), re.S))
     kids = {}
@@ -250,6 +254,7 @@ def shell(tree, made):
         kids.setdefault(x["parent"], set()).add(x["child"])
     side = any(len(k) > 1 for k in kids.values())  # with no brother or sister anywhere, the fan shows it all
     order = list(dict.fromkeys(made.get("sections") or [n for n in SECTIONS if side or n not in ("relatives", "branches")]))
+    order = [n for n in order if stories or n != "stories"]
     order = order if "tree" in order else ["tree", *order]
     title = html.escape(made.get("title") or heading(tree))
     for n, (head, below) in made.get("words", {}).items():
@@ -290,7 +295,7 @@ def main():
     fonts = sorted((a.folder / "fonts").glob("*.*"))
     read = lambda n: (a.folder / n).read_text(encoding="utf-8") if (a.folder / n).exists() else ""
     if not a.with_living:
-        found = leaks(tree, {n: read(n) for n in ("page.html", "page.json", "page.css", "story.js", "he.json")}, a.wide)
+        found = leaks(tree, {n: read(n) for n in ("page.html", "page.json", "page.css", "story.js", "papers.json", "he.json")}, a.wide)
         if found:
             print("The name of a living or hidden person is in a file that goes out as written. Nothing was written.")
             print("\n".join(found))
@@ -312,7 +317,10 @@ def main():
     if read("story.js"):
         data["story.js"] = read("story.js")
     he = json.loads(read("he.json") or "null")
-    files = build(a.out, read("page.html") or shell(tree, made), data, sorted((a.folder / "img").glob("*.*")), he, a.lang,
+    told = json.loads(read("papers.json") or "{}")
+    text = read("page.html") or shell(tree, made, bool(told))
+    text = papers.Papers(from_tree(tree).get("urls"), he, [p["id"] for p in tree["people"]]).fill(text, told)
+    files = build(a.out, text, data, sorted((a.folder / "img").glob("*.*")), he, a.lang,
                   style(made, fonts) + "\n" + read("page.css"), fonts)
     print(f"{a.out / 'index.html'}: {len(files)} files")
     if off_map(tree):
