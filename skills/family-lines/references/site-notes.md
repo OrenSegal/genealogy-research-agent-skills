@@ -3,7 +3,7 @@
 What cost us an hour on each site, so it does not cost you one. Read the row before the first search. Add what you learn to the project's own `docs/sources.md`.
 
 **Where a note comes from**
-- **used**: seen in our own research sessions, December 2026.
+- **used**: seen in use, December 2026.
 - **kit**: reported by the [Ethical Genealogy Agent Kit](https://github.com/starl3xx/ethical-genealogy-agent-kit) (MIT). We did not check it.
 - **playbook**: reported in the research notes of another family project. We did not check it.
 
@@ -36,12 +36,12 @@ A zero on these sites often means the search did not work.
 ## Reading what you find
 
 - **FamilySearch film viewer.** The page is drawn from tiles. A grey or soft picture is not loaded yet. Wait until every tile is there before you read or save. (used)
-- **Index dates are often wrong.** We corrected dates and names from the image more than once. (used)
-- **BillionGraves.** Ages and names were typed from the photo, sometimes wrongly. Going back to a stone we already knew gave us parents' names the first look had missed. (used)
-- **Marriage acts first.** In the civil acts we read from the Rhineland, one marriage named four parents, with ages. Reading marriages backwards was the fastest way up. (used)
+- **Index dates are often wrong.** Correct them from the image. (used)
+- **BillionGraves.** Ages and names were typed from the photo, sometimes wrongly. Go back to a stone you already know: a first look often misses the parents' names. (used)
+- **Marriage acts first.** One civil marriage can name four parents, with ages. Reading marriages backwards is often the fastest way up. (used)
 - **Alphabetical lists.** Many ship and voter lists are sorted within each part. Read only the pages of your letter. (used)
 - **Consecutive certificate or row numbers** can mean one household. It is a lead, not proof. (used)
-- **Printed forms and real pages differ.** A guide said a register's form asked for parents. The real pages did not. Open one page before you plan a long browse. (used)
+- **Printed forms and real pages differ.** A guide can say that a form asks for parents when the real pages do not. Open one page before you plan a long browse. (used)
 - **1950 US census.** Several words in the name box mean "any of them". The people on the sample lines were asked more, including where their parents were born. (kit)
 - **1880 US Soundex.** Only households with a child of ten or younger have a card. (kit)
 - **1925 Iowa census.** It names both parents of each person, on a separate page of the booklet. (kit)
@@ -49,7 +49,7 @@ A zero on these sites often means the search did not work.
 
 ## Who may search what
 
-- **FamilySearch.** Its terms limit automatic use. The kit leaves the whole site to people. In our project the owner signed in and let the agent read search lists and film images, one page at a time, and never record or tree pages. The owner decides which, and it goes in `docs/method.md`.
+- **FamilySearch.** Its terms limit automatic use. The kit leaves the whole site to people. The owner signs in and decides which pages the agent may read, one at a time. The ruling goes in `docs/method.md`.
 - **FreeBMD, FreeCEN, FreeREG.** Access is "only permitted manually via the search page", and programs that enter the search are "strictly forbidden". Give the owner the words to type, not a ready-made link. (terms read 29 December 2026)
 - **Matricula, ScotlandsPeople.** Their terms forbid automatic tools. Matricula names AI agents. The owner opens the pages. (terms read 29 December 2026)
 - **Archion, Filae.** The same, reported by the kit.

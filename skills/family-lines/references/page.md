@@ -14,7 +14,7 @@ The page asks nothing of the internet: no web fonts, no scripts, no counters. No
 
 The map shows each person at every place that their facts, journeys and events name. A circle is a place, with the number of people. Play the years to see where each person who was alive was last known to be. People with no known place are counted above the map and listed, not dropped.
 
-It needs coordinates, so add the places to `tree.json`: `"places": {"Bodrogfalva": [48.29, 21.44]}`. Write the name as the facts write it. Look the coordinates up, do not guess them. A place that you know only as a region gets no entry. The shared copy keeps only the places that a visible person's facts name.
+It needs coordinates, so add the places to `tree.json`: `"places": {"Kelenfalva": [46.92, 17.31]}`. Write the name as the facts write it. Look the coordinates up, do not guess them. A place that you know only as a region gets no entry. The shared copy keeps only the places that a visible person's facts name.
 
 The outline that comes with the page covers Europe, the Mediterranean, the Near East and the east of North America. The build names each place outside it: the pin shows, on an empty background. For a tree that needs more, set `world` in `story.js`: the SVG paths `land` and `b` (borders), in the same scale as `page/world.json`.
 
@@ -42,7 +42,14 @@ One way that costs nothing for a family: Cloudflare, static files, with Cloudfla
 4. Open the address in a private window. It must ask for an email, and an email that is not on the list must get no code.
 5. `scripts/deploy.py hosting/wrangler.json https://NAME.ACCOUNT.workers.dev` puts up the page, now and at each update. It asks the address as a stranger before and after, and stops when it is open.
 
-The names in the dashboard change. If one is not there, read Cloudflare's own help before you choose something near it. Cloudflare can ask for payment details for the free plan: the owner decides.
+The names in the dashboard change. If one is not there, read Cloudflare's own help before you choose something near it. Cloudflare can ask for payment details for the free plan of Zero Trust: the owner decides.
+
+With no card: `hosting/gate.js` asks for one family password before it sends any file. It has no list of people, so a password that travels lets in whoever has it. A new password signs everyone out. Instead of steps 1 to 4:
+
+1. Add to `hosting/wrangler.json`: `"main": "PATH/hosting/gate.js"`, `"ratelimits": [{"name": "TRIES", "namespace_id": "1001", "simple": {"limit": 10, "period": 60}}]`, and in `assets` also `"binding": "ASSETS", "run_worker_first": true`.
+2. `scripts/deploy.py hosting/wrangler.json --empty`, then wait a minute: the old version can still answer for a moment.
+3. The owner runs `npx wrangler secret put PASSWORD --name NAME` and types a password of 12 characters or more, best as four words. With no password nobody gets in. Capitals and extra spaces do not matter.
+4. In a private window, a wrong password must fail. Then step 5 above.
 
 ## Make it theirs
 
@@ -87,9 +94,9 @@ Put these beside `tree.json`:
 - `papers.json`: stories, and records in their own words. The build makes the cards. A text is a string, or `["English", "Hebrew"]`. `more` is flat: `["#p-P3", "English", "Hebrew"]`. In a page of your own, `{{STORIES}}` and `{{RECORDS}}` mark the two places.
 
 ```json
-{"stories": [{"line": "The Almasi line", "color": "#0f4c6b", "t": "The miller who moved", "p": "He sold the mill in 1884.", "src": [["Birth act 41, Bodrogfalva", "d"]], "more": ["#p-P3", "Open his card"]}],
+{"stories": [{"line": "The Almasi line", "color": "#0f4c6b", "t": "The miller who moved", "p": "He sold the mill in 1884.", "src": [["Birth act 41, Kelenfalva", "d"]], "more": ["#p-P3", "Open his card"]}],
  "records": [{"id": "birth", "t": "A birth in the mill", "lang": "hu", "words": "Született <mark>Almasi Mor</mark>", "tr": ["Born: Mor Almasi", "נולד: מור אלמאשי"],
-              "says": "It names both parents.", "not": "That the family owned the mill.", "src": "Birth act 41, Bodrogfalva"}]}
+              "says": "It names both parents.", "not": "That the family owned the mill.", "src": "Birth act 41, Kelenfalva"}]}
 ```
 
   Copy `words` from the record, and always write what it does not prove. With `--with-living`, a source opens its record when `tree.json` has the link. The copy without living people has no links, and `urls` in `story.js` does not reach these cards. `tr` with one empty text shows only to readers of the other language.

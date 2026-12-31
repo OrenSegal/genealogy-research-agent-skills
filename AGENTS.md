@@ -9,7 +9,7 @@
 - Raise `version` in `.claude-plugin/plugin.json` with each release, or installed plugins do not update.
 - The skill is `skills/family-lines/`. It must work when that folder is copied alone, so nothing in it may depend on files outside it.
 - Plain words, short sentences. One rule lives in one place; other files point to it.
-- Every name and record here is invented. Real relatives, living or dead, never go in, not even in a test or a search example.
+- Every name and record here is invented. Real relatives, living or dead, never go in, not even in a test or a search example. Nor does research done for one family: a region guide or a finding goes in that family's private folder.
 - `skills/family-lines/scripts/vendor/` is other people's work under its own licence. Do not edit it. Put rules in `scripts/lookup.py`.
 - To update the vendored scripts, run `python3 tools/vendor.py`, read what changed, then run it with `--apply`. An address new to `APIS` needs its site's terms read first.
 - After changing the vendored scripts or the `APIS` list, run `python3 tools/catalog.py`.

@@ -4,6 +4,7 @@
   deploy.py CONFIG --empty     the first time: an empty page, so that sign-in can be turned on before any name is up
   deploy.py CONFIG ADDRESS     the real page. ADDRESS is https://NAME.ACCOUNT.workers.dev, with the NAME of CONFIG
 
+Two ways to keep strangers out: Cloudflare Access, or hosting/gate.js, which asks for one family password and needs no card.
 CONFIG is a wrangler.json with "name" and "assets": {"directory": ...}, in the private project. The steps in the dashboard:
 references/page.md, "Put it on the web". It asks the address as a stranger before and after the upload. Needs npx and your own login.
 """
@@ -24,14 +25,16 @@ class Stay(urllib.request.HTTPRedirectHandler):
 
 
 def closed(url, files):
-    """True only when the page and each file send a stranger to the sign-in of Cloudflare Access. Any other answer counts as open."""
+    """True only when the page and each file send a stranger to the sign-in of Cloudflare Access, or answer 401 as gate.js does. Any other answer counts as open."""
     for name in ("", *files):
         try:
-            urllib.request.build_opener(Stay).open(url.rstrip("/") + "/" + urllib.parse.quote(name), timeout=20)
+            # Cloudflare turns away the default name of Python (403, error 1010), and then the answer says nothing about the sign-in
+            ask = urllib.request.Request(url.rstrip("/") + "/" + urllib.parse.quote(name), headers={"User-Agent": "family-lines-deploy-check"})
+            urllib.request.build_opener(Stay).open(ask, timeout=20)
             return False
         except urllib.error.HTTPError as e:
             host = urllib.parse.urlparse(e.headers.get("Location") or "").hostname or ""
-            if e.code not in (302, 303) or not host.endswith(".cloudflareaccess.com"):
+            if e.code != 401 and (e.code not in (302, 303) or not host.endswith(".cloudflareaccess.com")):
                 return False
         except OSError:
             return False
@@ -57,11 +60,15 @@ def main():
         return __doc__
     config, url = Path(sys.argv[1]).resolve(), sys.argv[2].rstrip("/")
     made = json.loads(config.read_text(encoding="utf-8"))
+    way = made["assets"]
+    if "main" in made and not (way.get("run_worker_first") is True and way.get("binding") == "ASSETS" and made.get("preview_urls") is False):
+        return 'Stopped, nothing uploaded: with "main", CONFIG needs "preview_urls": false and, in "assets", "binding": "ASSETS" and "run_worker_first": true. Without them files go out past the gate'
     if url == "--empty":
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "index.html").write_text("<!DOCTYPE html><title>Soon</title>", encoding="utf-8")
             upload(config, "--assets", d)
-        print("Now turn on sign-in for all traffic, then open the address in a private window. It must ask for an email.")
+        print("Now set the password: npx wrangler secret put PASSWORD --config CONFIG. Then open the address in a private window. It must ask for the password."
+              if "main" in made else "Now turn on sign-in for all traffic, then open the address in a private window. It must ask for an email.")
         return 0
     site = (config.parent / made["assets"]["directory"]).resolve()
     if not (site / "index.html").exists():

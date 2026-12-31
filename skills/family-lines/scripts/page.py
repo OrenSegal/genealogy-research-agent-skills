@@ -50,7 +50,7 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     """page: a title and the sections. data: {file name: JavaScript}. images: paths, served from img/.
     css: more styles, after the engine's own. fonts: paths, served from fonts/."""
     out = Path(out)
-    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")) + part("atlas.js") + part("site.js") + part("you.js")
+    engine = part("lang.js") + part("app.js").replace("{{FAN}}", part("fan.js")).replace("{{CHART}}", part("chart.js")) + part("atlas.js") + part("site.js") + part("you.js")
     files = {"engine.css": part("base.css") + part("page.css") + part("site.css") + css,
              "engine.js": "{\n" + engine + "setLang(document.documentElement.lang);route();hello();\n}\n", **data}
     if he:
@@ -246,9 +246,14 @@ def known(tree):
     return papers.bars(level, holds) + (f'<div id="questions">{"".join(cards)}</div>' if cards else "")
 
 
+def sections():
+    """{name: HTML} of the sections in shell.html. A project with its own page takes from here what it does not change."""
+    return dict(re.findall(r"<!--(\w+)-->\n(.*?)(?=<!--|<aside)", part("shell.html"), re.S))
+
+
 def shell(tree, made, stories=False):
     """The sections in the order that page.json gives. The engine draws into all of them, so the others are hidden, not left out."""
-    pieces = dict(re.findall(r"<!--(\w+)-->\n(.*?)(?=<!--|<aside)", part("shell.html"), re.S))
+    pieces = sections()
     kids = {}
     for x in tree["links"]:
         kids.setdefault(x["parent"], set()).add(x["child"])

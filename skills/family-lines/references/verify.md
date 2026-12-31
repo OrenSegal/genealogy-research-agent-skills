@@ -141,7 +141,7 @@ Not every change needs one. These do: a parent link added, removed or re-kinded;
 
 How to run it so it means something:
 
-- Copy the scans into the reader's folder under **neutral, shuffled filenames**, with metadata stripped, and keep the name key outside that folder. A filename like `almasi-1884-bodrogfalva.jpg` has already told the reader the answer.
+- Copy the scans into the reader's folder under **neutral, shuffled filenames**, with metadata stripped, and keep the name key outside that folder. A filename like `almasi-1884-kelenfalva.jpg` has already told the reader the answer.
 - The reader sees **only the images and a neutral question**. No proposal, no report, no expected name, no first reading, no hypothesis.
 - The reader returns: the locator, a **verbatim transcription in the original language** (abbreviations, strike-throughs, margins and doubtful letters all marked), and then a translation. Transcription first, interpretation second.
 - Bind the review to the exact text it reviewed (a hash of the proposal works). Editing the proposal afterwards voids the review.

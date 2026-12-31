@@ -104,6 +104,30 @@ def write(tree, marks, everyone=False):
     return "\n".join(out + ["0 TRLR", ""]), sum(x["kind"] not in PEDI for x in tree["links"])
 
 
+def check(text):
+    """What is wrong with the form of a GEDCOM file: a line, a level, a link to nobody, or a family and a person that disagree."""
+    wrong, records, here, level = [], {}, None, -1
+    for line in text.lstrip("\ufeff").splitlines():
+        m = re.fullmatch(r"(\d+) (@\w+@ )?(\w+)( .*)?", line)
+        if not m or int(m[1]) > level + 1 or len(line) > 255:
+            wrong.append(f"line: {line[:80]}")
+            continue
+        level = int(m[1])
+        if level:
+            here.append((level, m[3], (m[4] or "").strip()))
+        else:
+            here = records.setdefault((m[2] or m[3]).strip(), [])
+    says = lambda i, *tags: {t for n, tag, t in records[i] if n == 1 and tag in tags}
+    other = {"HUSB": ["FAMS"], "WIFE": ["FAMS"], "CHIL": ["FAMC"], "FAMS": ["HUSB", "WIFE"], "FAMC": ["CHIL"]}
+    for i, rows in records.items():
+        for _, tag, to in rows:
+            if re.fullmatch(r"@\w+@", to) and to not in records:
+                wrong.append(f"{i}: {tag} {to} is not in the file")
+            elif tag in other and i not in says(to, *other[tag]):
+                wrong.append(f"{i}: {tag} {to} is not said on the other side")
+    return wrong
+
+
 # In
 
 def decode(data):

@@ -48,8 +48,8 @@ For a long browse, log the range covered and the range left: "images 1 to 120 of
 
 ```
 ### 12. FamilySearch, civil births of the county, 28 Dec 2026
-Query: surname `Almási`, place Bodrogfalva, 1880 to 1890, no exact on parents.
-Opened: film 1234567, images 40 to 96 (Bodrogfalva).
+Query: surname `Almási`, place Kelenfalva, 1880 to 1890, no exact on parents.
+Opened: film 1234567, images 40 to 96 (Kelenfalva).
 Found: Margit Almási, b. 3 May 1884, father Mór, mother Vilma Varga.
   Quote: "<as written>" / <translation>.
 Fits: town, father's name, the 1881 marriage (entry 6).
@@ -138,9 +138,9 @@ People hold their own facts. Links are separate, because the grade, the reason a
 {
  "subject": "P1",
  "sources": {"S1": {"title": "Birth act 41", "seen": "image", "link": "https://..."}},
- "places": {"Bodrogfalva": [48.29, 21.44]},
+ "places": {"Kelenfalva": [46.92, 17.31]},
  "people": [{"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "sex": "m", "status": "dead",
-   "facts": [{"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]}],
+   "facts": [{"type": "birth", "date": "1884-05-03", "place": "Kelenfalva", "mark": "d", "source": "S1"}]}],
  "links": [{"child": "P3", "parent": "P5", "kind": "birth", "grade": "A", "why": "Act 41 names the father",
    "sources": ["S1"], "settles": ""}]
 }
