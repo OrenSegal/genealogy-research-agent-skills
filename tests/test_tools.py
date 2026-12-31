@@ -122,12 +122,12 @@ class Page(Base):
         (self.dir / "gate.mjs").write_text((SKILL / "hosting" / "gate.js").read_text(encoding="utf-8"), encoding="utf-8")
         (self.dir / "try.mjs").write_text("""
 import gate from './gate.mjs';
-const files = {fetch: async r => new Response('SECRET ' + new URL(r.url).pathname, {headers: {'Content-Type': 'text/plain'}})};
+const files = {fetch: async r => r.url.endsWith('/gone') ? new Response('', {status: 404}) : new Response('SECRET ' + new URL(r.url).pathname, {headers: {'Content-Type': 'text/plain'}})};
 const ask = async (password, {path = '/tree.js', method = 'GET', cookie = '', give, tries = true, site = 'https://x.example'} = {}) => {
   const body = give === undefined ? undefined : new URLSearchParams({password: give}).toString();
   const headers = {Cookie: cookie, ...(body === undefined ? {} : {'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': String(body.length)})};
   const r = await gate.fetch(new Request(site + path, {method, headers, body}), {PASSWORD: password, ASSETS: files, TRIES: {limit: async () => ({success: tries})}});
-  return {status: r.status, secret: (await r.text()).includes('SECRET'), cookie: (r.headers.get('Set-Cookie') || '').split(';')[0], to: r.headers.get('Location'), cache: r.headers.get('Cache-Control')};
+  return {status: r.status, secret: (await r.text()).includes('SECRET'), cookie: (r.headers.get('Set-Cookie') || '').split(';')[0], to: r.headers.get('Location'), cache: r.headers.get('Cache-Control'), policy: r.headers.get('Content-Security-Policy') || ''};
 };
 const P = 'four plain words here', out = {};
 out.stranger = await ask(P); out.home = await ask(P, {path: '/'}); out.fake = await ask(P, {cookie: '__Host-family=undefined'});
@@ -136,6 +136,7 @@ out.wrong = await ask(P, {method: 'POST', give: 'four plain words'}); out.blank 
 out.many = await ask(P, {method: 'POST', give: P, tries: false});
 out.right = await ask(P, {method: 'POST', give: '  Four plain  words here ', path: '//evil.example/x'});
 out.after = await ask(P, {cookie: 'a=b; ' + out.right.cookie}); out.changed = await ask(P + '!', {cookie: out.right.cookie});
+out.lost = await ask(P, {path: '/gone', cookie: out.right.cookie}); out.hidden = await ask(P, {path: '/gone'});
 out.plain = await ask(P, {site: 'http://x.example', cookie: out.right.cookie});
 console.log(JSON.stringify(out));
 """, encoding="utf-8")
@@ -143,12 +144,15 @@ console.log(JSON.stringify(out));
         self.assertEqual(r.returncode, 0, r.stderr)
         out = json.loads(r.stdout)
         self.assertEqual({k: v["status"] for k, v in out.items()}, {"stranger": 401, "home": 401, "fake": 401, "none": 401, "short": 401, "wrong": 401, "blank": 401,
-                                                                     "many": 429, "right": 303, "after": 200, "changed": 401, "plain": 308})
+                                                                     "many": 429, "right": 303, "after": 200, "changed": 401, "lost": 404, "hidden": 401, "plain": 308})
         self.assertEqual(out["plain"]["to"], "https://x.example/tree.js")
         self.assertEqual([k for k, v in out.items() if v["secret"]], ["after"])
         self.assertEqual([k for k, v in out.items() if v["cookie"]], ["right"])
         self.assertTrue(out["right"]["to"].startswith("https://x.example/"))
         self.assertIn("private", out["after"]["cache"])
+        for k in ("stranger", "after", "lost"):
+            self.assertIn("frame-ancestors 'none'", out[k]["policy"], k)
+        self.assertNotRegex(out["after"]["policy"], r"script-src|default-src[^;]*unsafe")
 
     def test_an_answer_goes_to_nobody_until_the_reader_chooses(self):
         engine = self.build()["engine.js"]

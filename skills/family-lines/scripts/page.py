@@ -46,6 +46,11 @@ def hebrew(table, text):
     return {k: v for k, v in table.items() if re.sub(r"<\d+>", "<#", k) in both or joined.fullmatch(k)}
 
 
+# a boat on the water, the same as on the password page of hosting/gate.js
+ICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ffc486'/%3E"
+        "%3Cpath d='M15 5v17H6zM17 8l8 14h-8zM4 24h24l-4 5H8z' fill='%238d3a22'/%3E%3C/svg%3E")
+
+
 def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     """page: a title and the sections. data: {file name: JavaScript}. images: paths, served from img/.
     css: more styles, after the engine's own. fonts: paths, served from fonts/."""
@@ -60,7 +65,7 @@ def build(out, page, data, images=(), he=None, lang="en", css="", fonts=()):
     files["index.html"] = (
         f'<!DOCTYPE html>\n<html lang="{lang}" dir="{"rtl" if lang == "he" else "ltr"}"><head><meta charset="utf-8">\n{head.strip()}\n'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="robots" content="noindex">\n'
-        f'<link rel="stylesheet" href="engine.css"></head><body>\n{body.strip()}\n'
+        f'<link rel="icon" href="{ICON}">\n<link rel="stylesheet" href="engine.css"></head><body>\n{body.strip()}\n'
         + "".join(f'<script src="{n}"></script>\n' for n in order) + "</body></html>\n")
     files = {n: t.encode("utf-8") for n, t in files.items()} | {"img/" + Path(i).name: Path(i).read_bytes() for i in images}
     files |= {"fonts/" + Path(i).name: Path(i).read_bytes() for i in fonts}

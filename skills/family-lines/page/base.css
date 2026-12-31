@@ -16,7 +16,7 @@ nav{display:flex;gap:18px;overflow-x:auto;padding-block:10px}nav a{flex:none;pad
 .t.f{background:light-dark(#f2c14b,#d9a62c);color:#1d1600;border-color:transparent}
 .t.g{border-style:dashed;border-color:var(--brick);color:var(--brick)}
 .scroll{overflow-x:auto}
-#tree{min-width:940px}#tree svg{display:block;width:100%;height:auto;direction:ltr}
+#tree{--wide:940;min-width:calc(var(--wide)*1px)}#tree svg{display:block;width:100%;height:auto;direction:ltr}
 .w{cursor:pointer;outline:none}.w>path{stroke:light-dark(#fff,#0d1a24);stroke-width:2;fill:color-mix(in srgb,var(--q) var(--m),light-dark(#fff,#0d1a24))}
 .w text{text-anchor:middle;fill:#fff;font-family:var(--head);font-weight:500}.w text .s{font-family:var(--text);font-weight:400}
 .w.o text{fill:light-dark(color-mix(in srgb,var(--q) 80%,#000),color-mix(in srgb,var(--q) 30%,#fff))}
