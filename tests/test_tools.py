@@ -59,14 +59,14 @@ class Page(Base):
         self.assertIn(["P3", "P4", ["P2"]], data["families"])
 
     def test_a_source_opens_its_record_only_when_the_address_is_safe(self):
-        self.assertEqual(page.from_tree(self.tree)["urls"]["Birth act 41, Bodrogfalva"], "https://example.org/film/1/41")
+        self.assertEqual(page.from_tree(self.tree)["urls"]["Birth act 41, Kelenfalva"], "https://example.org/film/1/41")
         self.tree["sources"]["S1"]["link"] = "javascript:alert(1)"
-        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+        self.assertNotIn("Birth act 41, Kelenfalva", page.from_tree(self.tree).get("urls", {}))
         self.tree["sources"]["S1"]["link"] = "https://example.org/film/1/41"
         self.assertNotIn("example.org", self.build()["tree.js"])
         self.assertIn("example.org/film/1/41", self.build("--with-living")["tree.js"])
-        self.tree["sources"]["S9"] = {"title": "Birth act 41, Bodrogfalva", "seen": "image", "link": "https://example.org/other"}
-        self.assertNotIn("Birth act 41, Bodrogfalva", page.from_tree(self.tree).get("urls", {}))
+        self.tree["sources"]["S9"] = {"title": "Birth act 41, Kelenfalva", "seen": "image", "link": "https://example.org/other"}
+        self.assertNotIn("Birth act 41, Kelenfalva", page.from_tree(self.tree).get("urls", {}))
 
     def test_an_update_lists_only_what_changed(self):
         shell, record = "<title>T</title><p>One</p>", self.dir / "published.json"
@@ -191,7 +191,7 @@ console.log(JSON.stringify(out));
         self.assertNotIn("parents of Living", html)
         self.assertNotIn("parents of Private", self.build("--wide")["index.html"])
 
-    TOLD = {"stories": [{"line": "Almasi", "color": "#123456", "t": ["The mill", "הטחנה"], "p": "He sold it.", "src": [["Birth act 41, Bodrogfalva", "d"], ["P4 Stone", "f"]], "more": ["#p-P3", "His card"]}],
+    TOLD = {"stories": [{"line": "Almasi", "color": "#123456", "t": ["The mill", "הטחנה"], "p": "He sold it.", "src": [["Birth act 41, Kelenfalva", "d"], ["P4 Stone", "f"]], "more": ["#p-P3", "His card"]}],
             "records": [{"id": "b", "t": "A birth", "lang": "yi", "words": "<mark>Mor</mark>", "tr": ["Born: Mor", ""], "says": "Two parents.", "not": ["Who paid.", "מי שילם."], "src": "Letter"}]}
 
     def test_stories_and_records_are_a_part_of_the_page_only_when_there_are_some(self):
@@ -231,7 +231,7 @@ console.log(JSON.stringify(out));
         self.tree["places"]["Hiddenham"] = [51.5, 0.1]
         self.by["P1"]["facts"] = [{"type": "birth", "date": "1990", "place": "Hiddenham", "mark": "d", "source": "S5"}]
         shared = "".join(self.build().values())
-        self.assertIn('"Bodrogfalva":["Bodrogfalva",48.29,21.44]', shared)
+        self.assertIn('"Kelenfalva":["Kelenfalva",46.92,17.31]', shared)
         self.assertNotIn("Hiddenham", shared)
         self.assertIn('"Hiddenham":["Hiddenham",51.5,0.1]', self.build("--with-living")["tree.js"])
 
@@ -239,21 +239,21 @@ console.log(JSON.stringify(out));
         self.tree["places"]["Haifa"] = [32.8, 35.0]
         self.tree["events"] = [{"id": "E1", "type": "census", "date": "1941", "place": "Haifa", "people": ["P1", "P3"], "mark": "f", "source": "S3"}]
         places = lambda **how: set(family.make_copy(self.tree, **how)[0].get("places", {}))
-        self.assertEqual(places(), {"Bodrogfalva", "Haifa"})
-        for how, left in ((dict(redact=["E1"]), {"Bodrogfalva"}), (dict(redact=["Bodrogfalva"]), {"Haifa"}), (dict(keep={"P5"}, first="P5"), set()),
-                          (dict(parts=("people",)), {"Bodrogfalva"})):
+        self.assertEqual(places(), {"Kelenfalva", "Haifa"})
+        for how, left in ((dict(redact=["E1"]), {"Kelenfalva"}), (dict(redact=["Kelenfalva"]), {"Haifa"}), (dict(keep={"P5"}, first="P5"), set()),
+                          (dict(parts=("people",)), {"Kelenfalva"})):
             with self.subTest(how):
                 self.assertEqual(places(**how), left)
         self.tree["events"][0]["people"] = ["P1"]
-        self.assertEqual(places(), {"Bodrogfalva"})
+        self.assertEqual(places(), {"Kelenfalva"})
 
     def test_a_place_needs_two_numbers_and_one_beyond_the_outline_is_named(self):
         self.assertEqual(family.structure(self.tree), [])
         for wrong in ([48.29], ["48", "21"], [95, 0], [True, 1], "48,21"):
             with self.subTest(wrong):
-                self.assertTrue(family.structure({**self.tree, "places": {"Bodrogfalva": wrong}}))
-        self.assertTrue(family.structure({**self.tree, "places": ["Bodrogfalva"]}))
-        self.assertEqual(page.off_map({"places": {"Bodrogfalva": [48, 21], "Southport": [-34, -58]}}), ["Southport"])
+                self.assertTrue(family.structure({**self.tree, "places": {"Kelenfalva": wrong}}))
+        self.assertTrue(family.structure({**self.tree, "places": ["Kelenfalva"]}))
+        self.assertEqual(page.off_map({"places": {"Kelenfalva": [48, 21], "Southport": [-34, -58]}}), ["Southport"])
 
     def test_hebrew_of_another_page_stays_out(self):
         table = {"One": "\u05d0", "A private question": "\u05d1"}
@@ -369,7 +369,7 @@ class Family(Base):
 
     def test_date_conflicts(self):
         self.by["P4"]["facts"][0]["date"] = "1870"
-        self.by["P3"]["facts"].append({"type": "death", "date": "1929", "mark": "d", "source": "S1"})
+        self.by["P3"]["facts"].append({"type": "death", "date": "1924", "mark": "d", "source": "S1"})
         text = " ".join(family.dates(self.tree))
         self.assertIn("over 52", text)
         self.assertIn("born after the parent died", text)
@@ -385,7 +385,7 @@ class Family(Base):
             text = (self.dir / name).read_text(encoding="utf-8")
             for secret in ("Dana", "1961", "Leeds", "Nora"):
                 self.assertNotIn(secret, text)
-            self.assertIn("Bodrogfalva", text)
+            self.assertIn("Kelenfalva", text)
         # a second opinion from the bundled checker, which we did not write
         r = subprocess.run([sys.executable, "-B", str(SKILL / "scripts/lookup.py"), "gps_proof_cli",
                             "verify-gedcom-privacy", "--file", "out.ged", "--living-names", "Dana Almasi"],
@@ -670,10 +670,10 @@ REAL_APIS, REAL_CHECK = lookup.APIS, lookup.is_api
 
 class Import(Base):
     MESSY = "\r\n".join([
-        "0 HEAD", "1 CHAR UTF-8", "0 @S1@ SOUR", "1 TITL Parish book of", "2 CONC  Bodrogfalva",
+        "0 HEAD", "1 CHAR UTF-8", "0 @S1@ SOUR", "1 TITL Parish book of", "2 CONC  Kelenfalva",
         "0 @I1@ INDI", "1 NAME Dana /Almasi/", "1 SEX F", "1 FAMC @F1@",
         "0 @I2@ INDI", "1 NAME P\u00e9ter <img src=x onerror=alert(1)> \"Peti\" /Almasi/", "1 SEX M", "1 BIRT", "2 DATE ABT 12 MAR 1860",
-        "2 PLAC Bodrogfalva", "2 SOUR @S1@", "1 DEAT Y",
+        "2 PLAC Kelenfalva", "2 SOUR @S1@", "1 DEAT Y",
         "0 @I3@ INDI", "1 NAME Vilma //", "1 SEX F", "1 BIRT", "2 DATE BET 1861 AND 1863", "1 FAMC @F2@", "2 PEDI adopted",
         "0 @I4@ INDI", "1 NAME Mor /Varga/", "1 BIRT", "2 DATE @#DHEBREW@ 5 TSH 5590",
         "0 @I5@ INDI", "1 NAME Third /Parent/",
@@ -697,7 +697,7 @@ class Import(Base):
         self.assertEqual({x["grade"] for x in tree["links"]}, {"D"})
         self.assertEqual({f["mark"] for p in tree["people"] for f in p["facts"]}, {"f"})
         self.assertEqual([x["kind"] for x in tree["links"] if x["child"] == "P3"], ["adoptive"])
-        self.assertIn("Parish book of Bodrogfalva", by["P2"]["cites"])
+        self.assertIn("Parish book of Kelenfalva", by["P2"]["cites"])
         self.assertIn("Dana Almasi to Third Parent", (self.dir / "new/doubts.md").read_text(encoding="utf-8"))
         self.assertEqual(quiet(family.check, self.dir / "new/tree.json")[0], 0)
 
@@ -715,13 +715,13 @@ class Import(Base):
         self.assertIn("2 PEDI adopted", (self.dir / "out.ged").read_text())
 
     def test_a_marriage_goes_out_and_comes_back(self):
-        self.by["P3"]["facts"].append({"type": "marriage", "date": "1911-06-18", "place": "Miskolc", "with": "P4", "mark": "d", "source": "S1"})
+        self.by["P3"]["facts"].append({"type": "marriage", "date": "1911-06-18", "place": "Szeged", "with": "P4", "mark": "d", "source": "S1"})
         quiet(family.share, self.file(), self.dir / "a.ged")
         self.bring((self.dir / "a.ged").read_text(encoding="utf-8"))
         wed = [f for p in family.load(self.dir / "new/tree.json")["people"] for f in p["facts"] if f["type"] == "marriage"]
-        self.assertEqual([(f["date"], f["place"], f["with"]) for f in wed], [("1911-06-18", "Miskolc", "P4")])
+        self.assertEqual([(f["date"], f["place"], f["with"]) for f in wed], [("1911-06-18", "Szeged", "P4")])
         data = page.from_tree(self.tree)
-        self.assertIn("Mor Almasi and Vilma Varga marry in Miskolc", [e[1] for e in data["events"]])
+        self.assertIn("Mor Almasi and Vilma Varga marry in Szeged", [e[1] for e in data["events"]])
         self.assertEqual(sum("with" in f[1] for p in data["people"] for f in p["f"]), 2)
 
     def test_a_guess_in_our_own_export_stays_a_guess(self):
@@ -752,8 +752,16 @@ class Import(Base):
         quiet(family.share, self.file(), self.dir / "a.ged")
         self.bring((self.dir / "a.ged").read_text(encoding="utf-8"))
         quiet(family.share, self.dir / "new/tree.json", self.dir / "b.ged")
+        self.assertEqual(gedcom.check((self.dir / "b.ged").read_text(encoding="utf-8")), [])
         text = lambda n: re.sub(r"2 NOTE .*", "", (self.dir / n).read_text(encoding="utf-8"))
         self.assertEqual(text("a.ged"), text("b.ged"))
+
+    def test_a_broken_file_is_named(self):
+        good = "0 HEAD\n0 @I1@ INDI\n1 FAMS @F1@\n0 @I2@ INDI\n1 FAMC @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 CHIL @I2@\n0 TRLR"
+        self.assertEqual(gedcom.check(good), [])
+        for old, new, said in (("1 HUSB @I1@\n", "", "other side"), ("1 FAMC @F1@\n", "", "other side"), ("1 CHIL @I2@", "1 CHIL @I9@", "not in the file"),
+                               ("1 FAMS", "2 FAMS", "line:"), ("0 TRLR", "0 TRLR\n1 NOTE " + "x" * 255, "line:")):
+            self.assertIn(said, " ".join(gedcom.check(good.replace(old, new))), old)
 
     def test_a_date_survives_both_ways(self):
         for d in ("1884", "1884-05", "1884-05-03", "about 1884", "before 1884-05", "after 1884", "between 1884 and 1886-02"):
@@ -812,7 +820,7 @@ class Living(Base):
 
     def test_wide_hides_the_parents_of_the_living(self):
         text = self.names(True)
-        for word in ("Dana", "Peter", "2004", "1931"):
+        for word in ("Dana", "Peter", "2004", "1926"):
             self.assertNotIn(word, text)
         self.assertIn("Mor Almasi", text)
         self.by["P3"]["facts"][0]["place"] = "Peter's house"
@@ -918,16 +926,16 @@ class Share(Base):
     def test_each_kind_of_redaction_holds_in_each_form(self):
         self.by["P2"]["facts"].append({"type": "conviction", "date": "1950", "mark": "f", "source": "S3"})
         self.tree["events"] = [{"id": "E1", "type": "census", "date": "1941", "people": ["P2", "P3"], "mark": "f", "source": "S3"}]
-        for item, word in (("P6", "Simon"), ("P2.conviction", "onviction"), ("conviction", "onviction"), ("E1", "1941"), ("Bodrogfalva", "Bodrogfalva"), ("vilma", "Vilma")):
+        for item, word in (("P6", "Simon"), ("P2.conviction", "onviction"), ("conviction", "onviction"), ("E1", "1941"), ("Kelenfalva", "Kelenfalva"), ("vilma", "Vilma")):
             for name in ("a.txt", "a.json", "a.ged"):
                 before, after = self.share(name, "--parts", "people", "events", "sources", "reasons")[0], None
                 after = self.share(name, "--parts", "people", "events", "sources", "reasons", "--hold-back", "--redact", item)[0]
                 self.assertNotIn(word, after, (item, name))
                 self.assertNotEqual(before, after)
-        self.assertIn("[2 withheld]", self.share("a.txt", "--redact", "conviction", "1931")[0])
+        self.assertIn("[2 withheld]", self.share("a.txt", "--redact", "conviction", "1926")[0])
 
     def test_a_redaction_that_hits_nothing_stops(self):
-        text, said = self.share("a.txt", "--redact", "Bodrogfalwa")
+        text, said = self.share("a.txt", "--redact", "Kelenfalwa")
         self.assertIsNone(text)
         self.assertIn("nothing in this copy matches", said)
 
@@ -975,7 +983,7 @@ class Share(Base):
         self.tree["links"][1]["why"] = "word " * 100 + "a@b"
         text = self.share("a.ged", "--with-living", "--parts", "all")[0]
         self.assertLess(max(map(len, text.splitlines())), 255)
-        self.assertIn("1 TITL Birth act 41, Bodrogfalva", text)
+        self.assertIn("1 TITL Birth act 41, Kelenfalva", text)
         node = next(n for n in gedcom.nodes(text) if n["tag"] == "INDI" and "Peter" in gedcom.value(n, "NAME"))
         said = [gedcom.value(c, "NOTE") for c in gedcom.every(node, "FAMC")]
         self.assertIn("Mor Almasi: grade Bf. " + "word " * 100 + "a@b", said)

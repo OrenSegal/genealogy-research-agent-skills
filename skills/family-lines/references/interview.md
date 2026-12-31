@@ -34,7 +34,7 @@ Ask the owner once, early: **how much detail about living people may appear on t
 
 After every round, hand the owner a short list: five to eight questions, each one answerable in a sentence, each one tied to a specific open point. Not "tell me about your grandfather".
 
-**Never put the answer in the question.** "What do you know about where her family came from?", not "Was she born in Miskolc in 1888?" A name or spelling you hold may be shown only after they have told their own version.
+**Never put the answer in the question.** "What do you know about where her family came from?", not "Was she born in Szeged in 1888?" A name or spelling you hold may be shown only after they have told their own version.
 
 Good shapes:
 

@@ -1,20 +1,20 @@
 {
  "subject": "P1",
  "sources": {
-  "S1": {"title": "Birth act 41, Bodrogfalva", "seen": "image", "link": "https://example.org/film/1/41"},
-  "S2": {"title": "Marriage index, Bodrogfalva", "seen": "index", "link": "https://example.org/index/7"},
+  "S1": {"title": "Birth act 41, Kelenfalva", "seen": "image", "link": "https://example.org/film/1/41"},
+  "S2": {"title": "Marriage index, Kelenfalva", "seen": "index", "link": "https://example.org/index/7"},
   "S5": {"title": "Dana's birth certificate", "seen": "image", "held_by": "Dana"},
   "S3": {"title": "Letter from Aunt Nora", "seen": "told", "held_by": "the family"},
   "S4": {"title": "An online tree", "seen": "compiled", "link": "https://example.org/tree"}
  },
- "places": {"Bodrogfalva": [48.29, 21.44]},
+ "places": {"Kelenfalva": [46.92, 17.31]},
  "people": [
   {"id": "P1", "name": "Dana Almasi", "surname": "Almasi", "status": "living", "sex": "f", "facts": []},
   {"id": "P2", "name": "Peter Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1931", "place": "Bodrogfalva", "mark": "f", "source": "S3"},
+   {"type": "birth", "date": "1926", "place": "Kelenfalva", "mark": "f", "source": "S3"},
    {"type": "death", "date": "2004-02-11", "mark": "f", "source": "S3"}]},
   {"id": "P3", "name": "Mor Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [
-   {"type": "birth", "date": "1884-05-03", "place": "Bodrogfalva", "mark": "d", "source": "S1"}]},
+   {"type": "birth", "date": "1884-05-03", "place": "Kelenfalva", "mark": "d", "source": "S1"}]},
   {"id": "P4", "name": "Vilma Varga", "surname": "Varga", "status": "dead", "sex": "f", "facts": [
    {"type": "birth", "date": "about 1889", "mark": "d", "source": "S2"}]},
   {"id": "P5", "name": "Jakab Almasi", "surname": "Almasi", "status": "dead", "sex": "m", "facts": [

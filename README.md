@@ -4,7 +4,7 @@
 
 A *stem* is a line of descent. *Fast* means it does not come loose.
 
-An agent asked for your great-grandfather will find one. Often he is another man with the same name, and everything above him belongs to another family. This skill makes the agent check every parent and child link, say how sure it is, and write down every search so none is done twice. It comes from building two real family trees.
+An agent asked for your great-grandfather will find one. Often he is another man with the same name, and everything above him belongs to another family. This skill makes the agent check every parent and child link, say how sure it is, and write down every search so none is done twice.
 
 It is written in the open skill format that Claude, Codex, Cursor, Gemini CLI, Copilot, OpenCode and others read. So far we have only tested research with it in Claude.
 
