@@ -31,7 +31,7 @@ body{padding-bottom:0}
 
 /* An answer by WhatsApp, and two versions of one fact */
 .tell{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:14px}.tell .btn{display:inline-flex;align-items:center;text-decoration:none}.tell button{font-size:15px}
-#votes{margin:20px 0 52px}#votes>h3{margin-bottom:8px}#votes>p{max-width:64ch}#votes>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin-top:20px}
+#votes{margin-block:20px 52px}#votes>h3{margin-bottom:8px}#votes>p{max-width:64ch}#votes>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin-top:20px}
 .vote{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:var(--round);background:var(--card);border-top:4px solid var(--q)}.vote header{display:flex;align-items:center;gap:12px;margin-bottom:6px}.vote header .fc.dot{display:none}.vote h4{margin:0;font:700 21px/1.25 var(--head)}
 .vote a{display:block;padding:12px 16px;border:1.5px solid var(--line);border-radius:var(--round);color:var(--ink);text-decoration:none}.vote a:hover{border-color:var(--ink)}.vote a b{display:block;font-size:18px}.vote a em{display:block;margin-top:6px;font-style:normal;font-weight:600;font-size:15px;color:var(--deep);text-decoration:underline;text-underline-offset:4px}.say a{color:var(--deep);font-weight:600}.vote a small{color:var(--soft);font-size:14px}.vote .else{margin-top:auto;border-color:transparent;color:var(--deep);text-decoration:underline;text-underline-offset:4px}
 
@@ -103,3 +103,5 @@ section>h2,.short,.rec,.tv article,#questions .q,.vote,figure{animation:come lin
 /* a part that the menu opens stands clear of the bar and of the family lines under it */
 html{scroll-padding-top:calc(var(--bar,110px) + 60px)}
 .pan{scroll-margin-top:-60px}
+/* on a phone the four grandparents are whole on the first look at the fan */
+@media(max-width:760px){#tree{--wide:690}.stage{padding-top:52px}.zoom{top:0}}
